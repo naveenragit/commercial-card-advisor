@@ -176,7 +176,19 @@ The field-level ownership rules are in
 demo scripts are in
 [DEMO_RUNBOOK.md](apps/artagent/usecases/midmarket_credit_cards/DEMO_RUNBOOK.md).
 
-## License and Origin
+## Project Origin and Attribution
 
-This project was extracted from the Real-Time Voice Agent Accelerator and retains its MIT license.
-See [LICENSE](LICENSE) for terms and attribution.
+The Commercial Card Advisor application and commercial-card use case were independently designed
+and built for this repository. They were not included in the upstream
+[Azure-Samples Real-Time Voice Agent Accelerator](https://github.com/Azure-Samples/art-voice-agent-accelerator)
+project or inherited as an existing sample from that project.
+
+This implementation was developed by referencing and adapting selected architecture patterns,
+shared voice-agent runtime artifacts, and deployment conventions from the Real-Time Voice Agent
+Accelerator. The commercial-card domain model, synthetic datasets, specialized agents, product
+recommendation workflow, operator experience, infrastructure composition, and related tests were
+created specifically for Commercial Card Advisor.
+
+The referenced accelerator artifacts remain subject to their MIT license and attribution. This
+repository is also distributed under the MIT license; see [LICENSE](LICENSE) for the applicable
+terms and notices.
