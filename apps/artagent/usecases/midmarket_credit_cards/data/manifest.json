@@ -7,12 +7,12 @@
     "accounts.json": {
       "recordType": "commercial_card_account_profile",
       "recordCount": 5,
-      "sha256": "4deaa6b8251044d3603a90d4bfe84806d583f6377a6ad4a2b2fb011db79739d2"
+      "sha256": "cae4a334dd42da2d7aa3ef4bd9a5dd65f21d7983ce4efbec16d9f748a47a7e2f"
     },
     "products.json": {
       "recordType": "commercial_card_product",
       "recordCount": 20,
-      "sha256": "c38fd10db41d7558571add64f1fcd9e71654c92d10aff525c7313166e0dc103b"
+      "sha256": "1605dc7b45d157a4a43359b6660eabd5c031fd77e49d1043a929e4c1dba1c20b"
     }
   }
 }

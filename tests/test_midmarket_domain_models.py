@@ -304,9 +304,8 @@ def _copy_curated_data(tmp_path: Path) -> Path:
 def _update_manifest_hash(data_root: Path, file_name: str) -> None:
     manifest_path = data_root / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["files"][file_name]["sha256"] = hashlib.sha256(
-        (data_root / file_name).read_bytes()
-    ).hexdigest()
+    content = (data_root / file_name).read_bytes().replace(b"\r\n", b"\n")
+    manifest["files"][file_name]["sha256"] = hashlib.sha256(content).hexdigest()
     manifest_path.write_text(
         json.dumps(manifest, indent=2) + "\n",
         encoding="utf-8",
@@ -319,6 +318,23 @@ def test_curated_dataset_rejects_hash_drift(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="hash mismatch"):
         load_curated_dataset(data_root)
+
+
+@pytest.mark.parametrize("line_ending", [b"\n", b"\r\n"])
+def test_curated_dataset_hashes_are_line_ending_invariant(
+    tmp_path: Path,
+    line_ending: bytes,
+) -> None:
+    data_root = _copy_curated_data(tmp_path)
+    for file_name in ("accounts.json", "products.json"):
+        path = data_root / file_name
+        content = path.read_bytes().replace(b"\r\n", b"\n")
+        path.write_bytes(content.replace(b"\n", line_ending))
+
+    dataset = load_curated_dataset(data_root)
+
+    assert len(dataset.accounts) == 5
+    assert len(dataset.products) == 20
 
 
 def test_curated_product_source_rejects_owner_fields_before_model_parsing(

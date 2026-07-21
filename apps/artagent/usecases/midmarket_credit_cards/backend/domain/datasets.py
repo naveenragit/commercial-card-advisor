@@ -83,7 +83,8 @@ def _read_json(path: Path) -> Any:
 
 def _verify_hash(path: Path, expected_sha256: str) -> None:
     try:
-        actual = hashlib.sha256(path.read_bytes()).hexdigest()
+        content = path.read_bytes().replace(b"\r\n", b"\n")
+        actual = hashlib.sha256(content).hexdigest()
     except OSError as exc:
         raise ValueError(f"Curated dataset file is unavailable: {path.name}") from exc
     if actual != expected_sha256:
