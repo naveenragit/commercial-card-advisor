@@ -9,6 +9,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { CurrentCardsTable } from "../features/account/CurrentCardsTable";
 import { AccountActivity } from "../features/account/AccountActivity";
@@ -16,17 +17,17 @@ import { ProductComparison } from "../features/products/ProductComparison";
 import { ReferralConsent } from "../features/referrals/ReferralConsent";
 import { useProjectionSession } from "../hooks/useProjectionSession";
 import { api, type LiveSession } from "../lib/api";
+import { parseSearchedProductNames, productIdFromName } from "../lib/product-links";
 import { projectActivity, projectResourceReferences, projectTimeline } from "../lib/projection";
 import { queryKeys } from "../lib/query-client";
-import {
-  clearSessionPreferences,
+import { clearSessionPreferences,
   readSessionPreferences,
   saveSessionPreferences,
   type OrchestrationMode,
 } from "../lib/session";
+import { formatUsPhone, isValidUsPhone, toE164Us } from "../lib/us-phone";
 
 const CONSENT_TEXT = "I agree to a non-binding follow-up about the selected demo products.";
-const E164_PATTERN = /^\+[1-9]\d{1,14}$/;
 const demoLogPrefix = "[Midmarket Cards Demo]";
 
 function formatMoney(amount: string): string {
@@ -140,7 +141,7 @@ export function LiveWorkspace() {
   );
 
   const initiateCall = useMutation({
-    mutationFn: () => api.initiatePhoneCall(session!.sessionId, phoneNumber.trim()),
+    mutationFn: () => api.initiatePhoneCall(session!.sessionId, toE164Us(phoneNumber)),
     onMutate: () => {
       setStartupError(null);
       setCallBaselineSequence(
@@ -401,22 +402,26 @@ export function LiveWorkspace() {
             <span className="phone-audio-note">Audio plays on the phone speaker.</span>
           </section>
           <div className="phone-controls">
-            <label className="field-label" htmlFor="phone-number">Phone number</label>
-            <input
-              autoComplete="tel"
-              disabled={callState === "dialing" || callState === "connected"}
-              id="phone-number"
-              inputMode="tel"
-              onChange={(event) => setPhoneNumber(event.target.value)}
-              placeholder="+1 555 010 0123"
-              type="tel"
-              value={phoneNumber}
-            />
+            <label className="field-label" htmlFor="phone-number">Phone number (US)</label>
+            <div className="phone-input-group">
+              <span className="phone-prefix" aria-hidden="true">+1</span>
+              <input
+                autoComplete="tel-national"
+                disabled={callState === "dialing" || callState === "connected"}
+                id="phone-number"
+                inputMode="tel"
+                maxLength={14}
+                onChange={(event) => setPhoneNumber(formatUsPhone(event.target.value))}
+                placeholder="(555) 010-0123"
+                type="tel"
+                value={phoneNumber}
+              />
+            </div>
             <button
               className="primary-button"
               disabled={
                 projection.state !== "connected"
-                || !E164_PATTERN.test(phoneNumber.trim())
+                || !isValidUsPhone(phoneNumber)
                 || callState === "dialing"
                 || callState === "connected"
               }
@@ -455,6 +460,23 @@ export function LiveWorkspace() {
                     </summary>
                     {item.args ? <div className="tool-activity-detail"><span className="tool-activity-detail-label">Request</span><pre>{formatToolPayload(item.args)}</pre></div> : null}
                     <div className="tool-activity-detail"><span className="tool-activity-detail-label">Response</span><pre>{item.result ? formatToolPayload(item.result) : (item.status === "completed" ? "No details returned." : "Awaiting result…")}</pre></div>
+                    {item.toolName === "midmarket_card_account_get" ? (
+                      <div className="tool-activity-links">
+                        <Link className="tool-activity-link" to="/account">View account details →</Link>
+                      </div>
+                    ) : null}
+                    {(item.toolName === "midmarket_card_products_search" || item.toolName === "midmarket_card_recommendations_create") && parseSearchedProductNames(item.result).length > 0 ? (
+                      <div className="tool-activity-links">
+                        <span className="tool-activity-detail-label">Open product details</span>
+                        <ul className="tool-activity-link-list">
+                          {parseSearchedProductNames(item.result).map((name) => (
+                            <li key={name}>
+                              <Link className="tool-activity-link" to={`/product/${productIdFromName(name)}`}>{stripDemoQualifier(name)} →</Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
                   </details>
                 </div>
               )
