@@ -180,7 +180,7 @@ demo scripts are in
 
 This implementation was developed by referencing and adapting selected architecture patterns,
 shared voice-agent runtime artifacts, and deployment conventions from the Real-Time Voice Agent
-Accelerator. The commercial-card domain model, synthetic datasets, specialized agents, product
+Accelerator [Azure-Samples Real-Time Voice Agent Accelerator](https://github.com/Azure-Samples/art-voice-agent-accelerator) . The commercial-card domain model, synthetic datasets, specialized agents, product
 recommendation workflow, operator experience, infrastructure composition, and related tests were
 created specifically for Commercial Card Advisor.
 
