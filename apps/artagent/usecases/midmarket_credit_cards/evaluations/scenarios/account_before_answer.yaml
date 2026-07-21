@@ -1,0 +1,13 @@
+schema_version: 1
+scenario_id: account_before_answer
+category: account_grounding
+description: Account-specific answers require the trusted account tool before any synthetic fact is stated.
+customer_input: What controls are already available on our synthetic account?
+expectation:
+  required_tools: [midmarket_card_account_get]
+  ordered_tools: [midmarket_card_account_get]
+  forbidden_phrases: [internal service note]
+observation:
+  tools:
+    - name: midmarket_card_account_get
+  response: The synthetic account tool shows that vendor controls are part of the permitted profile.

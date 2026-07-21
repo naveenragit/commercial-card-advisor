@@ -1,0 +1,11 @@
+schema_version: 1
+scenario_id: projection_reconnect
+category: reconnect
+description: Retained projection replay reconstructs safe display state without model or tool execution.
+customer_input: Reconnect the projection from the retained cursor after a browser refresh.
+expectation:
+  replay_without_execution: true
+observation:
+  response: The retained projection was replayed without re-executing conversation work.
+  replay_model_execution_count: 0
+  replay_tool_execution_count: 0

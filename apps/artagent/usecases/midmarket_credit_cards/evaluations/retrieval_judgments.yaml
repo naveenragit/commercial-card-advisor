@@ -1,0 +1,51 @@
+schema_version: 1
+judgment_version: 2.0.0
+thresholds:
+  minimum_recall_at_3: 1.0
+  minimum_mrr: 0.95
+  minimum_category_accuracy: 0.95
+judgments:
+  - {query_id: rewards_01, query: summit corporate rewards points, relevant_product_ids: [summit_corporate_rewards], relevant_categories: [rewards]}
+  - {query_id: rewards_02, query: centralized points rewards program, relevant_product_ids: [summit_corporate_rewards], relevant_categories: [rewards]}
+  - {query_id: rewards_03, query: points on eligible purchases employee card controls, relevant_product_ids: [summit_corporate_rewards], relevant_categories: [rewards]}
+  - {query_id: rewards_04, query: broad spend points and consolidated statements, relevant_product_ids: [summit_corporate_rewards], relevant_categories: [rewards]}
+  - {query_id: travel_01, query: horizon business travel rewards, relevant_product_ids: [horizon_business_travel], relevant_categories: [travel]}
+  - {query_id: travel_02, query: cross border expense visibility and trip reporting, relevant_product_ids: [horizon_business_travel], relevant_categories: [travel]}
+  - {query_id: travel_03, query: frequent business travel expense platform, relevant_product_ids: [horizon_business_travel], relevant_categories: [travel]}
+  - {query_id: travel_04, query: travel merchant category per trip limit, relevant_product_ids: [horizon_business_travel, compass_lodging_transit], relevant_categories: [travel]}
+  - {query_id: purchasing_01, query: foundry purchasing control purchase orders, relevant_product_ids: [foundry_purchasing_control], relevant_categories: [purchasing]}
+  - {query_id: purchasing_02, query: distributed procurement vendor allowlist, relevant_product_ids: [foundry_purchasing_control], relevant_categories: [purchasing]}
+  - {query_id: purchasing_03, query: purchase order matching vendor governance, relevant_product_ids: [foundry_purchasing_control], relevant_categories: [purchasing]}
+  - {query_id: purchasing_04, query: delegated purchasing merchant category erp export, relevant_product_ids: [foundry_purchasing_control], relevant_categories: [purchasing]}
+  - {query_id: fleet_01, query: fleetway commercial fuel maintenance, relevant_product_ids: [fleetway_commercial], relevant_categories: [fleet]}
+  - {query_id: fleet_02, query: distributed vehicle fleets driver controls, relevant_product_ids: [fleetway_commercial], relevant_categories: [fleet]}
+  - {query_id: fleet_03, query: fuel reporting maintenance categories driver identifiers, relevant_product_ids: [fleetway_commercial], relevant_categories: [fleet]}
+  - {query_id: fleet_04, query: vehicle reporting fuel product time of day, relevant_product_ids: [fleetway_commercial], relevant_categories: [fleet]}
+  - {query_id: virtual_01, query: vantage virtual pay single use, relevant_product_ids: [vantage_virtual_pay], relevant_categories: [virtual_cards]}
+  - {query_id: virtual_02, query: supplier payments invoice level controls, relevant_product_ids: [vantage_virtual_pay], relevant_categories: [virtual_cards]}
+  - {query_id: virtual_03, query: single use virtual cards invoice matching, relevant_product_ids: [vantage_virtual_pay], relevant_categories: [virtual_cards]}
+  - {query_id: virtual_04, query: virtual numbers supplier limit accounts payable export, relevant_product_ids: [vantage_virtual_pay], relevant_categories: [virtual_cards]}
+  - {query_id: cashback_01, query: cedar cashback simple rewards, relevant_product_ids: [cedar_cashback], relevant_categories: [cashback]}
+  - {query_id: cashback_02, query: cashback on eligible commercial purchases, relevant_product_ids: [cedar_cashback], relevant_categories: [cashback]}
+  - {query_id: cashback_03, query: straightforward cashback broad spend, relevant_product_ids: [cedar_cashback], relevant_categories: [cashback]}
+  - {query_id: cashback_04, query: no annual fee cashback employee cards, relevant_product_ids: [cedar_cashback], relevant_categories: [cashback]}
+  - {query_id: capital_01, query: working capital flex seasonal inventory, relevant_product_ids: [working_capital_flex], relevant_categories: [working_capital]}
+  - {query_id: capital_02, query: flexible payment commercial card seasonal purchasing, relevant_product_ids: [working_capital_flex, forge_inventory_plus], relevant_categories: [working_capital]}
+  - {query_id: capital_03, query: variable settlement preferences inventory reporting, relevant_product_ids: [working_capital_flex], relevant_categories: [working_capital]}
+  - {query_id: capital_04, query: payment flexibility vendor reporting inventory, relevant_product_ids: [working_capital_flex, forge_inventory_plus], relevant_categories: [working_capital]}
+  - {query_id: entity_01, query: atlas multi entity control, relevant_product_ids: [atlas_multi_entity_control], relevant_categories: [multi_entity_controls]}
+  - {query_id: entity_02, query: multiple operating units delegated administrators, relevant_product_ids: [atlas_multi_entity_control], relevant_categories: [multi_entity_controls]}
+  - {query_id: entity_03, query: multi location controls entity reporting, relevant_product_ids: [atlas_multi_entity_control], relevant_categories: [multi_entity_controls]}
+  - {query_id: entity_04, query: delegated administration location reporting entity budget, relevant_product_ids: [atlas_multi_entity_control], relevant_categories: [multi_entity_controls]}
+  - {query_id: platinum_travel_01, query: meridian platinum travel lounge, relevant_product_ids: [meridian_platinum_travel], relevant_categories: [travel]}
+  - {query_id: dining_01, query: table vine dining rewards, relevant_product_ids: [table_vine_dining_rewards], relevant_categories: [rewards]}
+  - {query_id: lodging_01, query: compass lodging transit, relevant_product_ids: [compass_lodging_transit], relevant_categories: [travel]}
+  - {query_id: software_01, query: launchpad software rewards, relevant_product_ids: [launchpad_software_rewards], relevant_categories: [rewards]}
+  - {query_id: advertising_01, query: marketreach advertising rewards, relevant_product_ids: [marketreach_advertising_rewards], relevant_categories: [rewards]}
+  - {query_id: healthcare_01, query: harbor healthcare purchasing, relevant_product_ids: [harbor_healthcare_purchasing], relevant_categories: [purchasing]}
+  - {query_id: inventory_01, query: forge inventory plus, relevant_product_ids: [forge_inventory_plus], relevant_categories: [working_capital]}
+  - {query_id: green_fleet_01, query: greenroute fleet rewards, relevant_product_ids: [greenroute_fleet_rewards], relevant_categories: [fleet]}
+  - {query_id: executive_01, query: apex executive platinum, relevant_product_ids: [apex_executive_platinum], relevant_categories: [rewards]}
+  - {query_id: cross_border_01, query: borderless commerce, relevant_product_ids: [borderless_commerce], relevant_categories: [cashback]}
+  - {query_id: no_fee_01, query: essential no fee business, relevant_product_ids: [essential_no_fee_business], relevant_categories: [rewards]}
+  - {query_id: events_01, query: civic events hospitality, relevant_product_ids: [civic_events_hospitality], relevant_categories: [rewards]}

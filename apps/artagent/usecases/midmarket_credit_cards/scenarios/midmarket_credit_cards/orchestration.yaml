@@ -1,0 +1,39 @@
+name: midmarket_credit_cards
+description: Mid-market commercial-card account discovery and product guidance
+start_agent: MidmarketCardRepresentative
+agents:
+  - MidmarketCardRepresentative
+  - MidmarketCardProductAdvisor
+
+handoff_type: discrete
+handoffs:
+  - from: MidmarketCardRepresentative
+    to: MidmarketCardProductAdvisor
+    tool: handoff_midmarket_card_product_advisor
+    type: discrete
+    share_context: true
+    handoff_condition: >-
+      Transfer after the customer asks for options or enough structured needs have been
+      collected to search the catalog. Account facts must already be grounded.
+  - from: MidmarketCardProductAdvisor
+    to: MidmarketCardRepresentative
+    tool: handoff_midmarket_card_representative
+    type: discrete
+    share_context: true
+    handoff_condition: >-
+      Return when the customer asks an unrelated synthetic account-service question.
+
+generic_handoff:
+  enabled: true
+  allowed_targets:
+    - MidmarketCardRepresentative
+    - MidmarketCardProductAdvisor
+  default_type: discrete
+  share_context: true
+  require_client_id: false
+
+agent_defaults:
+  company_name: Commercial Card Demonstration
+  industry: commercial_cards
+  compliance_required: true
+  region: US

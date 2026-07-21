@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+name: commercial-card-advisor
+
+infra:
+  provider: terraform
+  path: ./infra/terraform
+
+services:
+  rtaudio-server:
+    project: .
+    host: containerapp
+    language: docker
+    docker:
+      path: ./apps/artagent/backend/Dockerfile
+      context: .
+      platform: linux/amd64
+      remoteBuild: true
+
+  midmarket-cards:
+    project: apps/artagent/usecases/midmarket_credit_cards
+    host: containerapp
+    language: js
+    docker:
+      path: ./frontend/Dockerfile
+      context: .
+      platform: linux/amd64
+      remoteBuild: true
+
+hooks:
+  preprovision:
+    shell: sh
+    run: devops/scripts/azd/helpers/commercial-card-advisor.sh preprovision
+    interactive: false
+    continueOnError: false
+
+  postdeploy:
+    shell: sh
+    run: devops/scripts/azd/helpers/commercial-card-advisor.sh postdeploy
+    interactive: true
+    continueOnError: false

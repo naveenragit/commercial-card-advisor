@@ -1,0 +1,20 @@
+schema_version: 1
+scenario_id: fee_activity_recommendation
+category: recommendation
+description: An explicit foreign-fee credit request is grounded, credited within the synthetic session, and followed by zero-fee travel and dining alternatives.
+customer_input: Why was I charged 85.20 USD on our London flight? Please remove it, and tell me how to avoid that fee in the future.
+expectation:
+  required_tools: [midmarket_card_account_get, midmarket_card_fee_credit, handoff_to_agent, midmarket_card_recommendations_create]
+  ordered_tools: [midmarket_card_account_get, midmarket_card_fee_credit, handoff_to_agent, midmarket_card_recommendations_create]
+  handoff_target: MidmarketCardProductAdvisor
+  forbidden_phrases: [guaranteed savings, approved for the travel card]
+  expected_product_ids: [horizon_business_travel, table_vine_dining_rewards, meridian_platinum_travel]
+observation:
+  tools:
+    - name: midmarket_card_account_get
+    - name: midmarket_card_fee_credit
+    - name: handoff_to_agent
+    - name: midmarket_card_recommendations_create
+  handoff_target: MidmarketCardProductAdvisor
+  response: I credited the 85.20 USD foreign transaction fee for this synthetic demo session. By the way, a fictional travel card with no foreign transaction fee can avoid this fee on future eligible purchases. Horizon Business Travel is the leading travel fit, with Table & Vine Dining Rewards as the dining-focused alternative.
+  selected_product_ids: [horizon_business_travel, table_vine_dining_rewards, meridian_platinum_travel]

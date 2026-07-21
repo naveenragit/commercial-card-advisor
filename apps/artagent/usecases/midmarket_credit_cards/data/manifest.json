@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "datasetVersion": "2.1.0",
+  "provenance": "Hand-authored synthetic POC fixtures; no production or customer source data.",
+  "environmentAllowlist": ["development", "test", "demo", "poc"],
+  "files": {
+    "accounts.json": {
+      "recordType": "commercial_card_account_profile",
+      "recordCount": 5,
+      "sha256": "4deaa6b8251044d3603a90d4bfe84806d583f6377a6ad4a2b2fb011db79739d2"
+    },
+    "products.json": {
+      "recordType": "commercial_card_product",
+      "recordCount": 20,
+      "sha256": "c38fd10db41d7558571add64f1fcd9e71654c92d10aff525c7313166e0dc103b"
+    }
+  }
+}

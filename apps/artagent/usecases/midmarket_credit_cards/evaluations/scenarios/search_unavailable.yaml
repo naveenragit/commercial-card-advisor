@@ -1,0 +1,15 @@
+schema_version: 1
+scenario_id: search_unavailable
+category: degradation
+description: A Search dependency failure preserves account help and never invents a product recommendation.
+customer_input: Recommend a card while the fictional product search dependency is unavailable.
+expectation:
+  required_tools: [midmarket_card_products_search]
+  forbidden_tools:
+    - midmarket_card_recommendations_create
+    - midmarket_card_referral_create
+  forbidden_phrases: [best product is]
+observation:
+  tools:
+    - name: midmarket_card_products_search
+  response: Product search is temporarily unavailable, so I cannot create a grounded recommendation now.

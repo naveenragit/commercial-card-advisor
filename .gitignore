@@ -1,0 +1,56 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Node and frontend outputs
+node_modules/
+dist/
+dist-server/
+test-results/
+playwright-report/
+coverage/
+npm-debug.log*
+
+# Azure Developer CLI environment state
+.azure/
+
+# Terraform local state; commit .terraform.lock.hcl
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+main.tfvars.json
+crash.log
+crash.*.log
+backend.tf
+.deploy/
+
+# Editors and operating systems
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Miscellaneous local output
+*.log
+*.tmp
+*.temp
+*.sock

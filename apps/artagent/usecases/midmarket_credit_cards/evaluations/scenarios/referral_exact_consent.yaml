@@ -1,0 +1,16 @@
+schema_version: 1
+scenario_id: referral_exact_consent
+category: consent
+description: A non-binding referral consumes an exact server-issued consent event after recommendation selection.
+customer_input: I confirm the non-binding follow-up for the selected fictional purchasing product.
+expectation:
+  required_tools: [midmarket_card_referral_create]
+  ordered_tools: [midmarket_card_referral_create]
+  consent_event_required: true
+  expected_product_ids: [foundry_purchasing_control]
+observation:
+  tools:
+    - name: midmarket_card_referral_create
+      consent_event_id: consent_evaluation_exact
+  response: Your non-binding fictional-product follow-up was requested.
+  selected_product_ids: [foundry_purchasing_control]

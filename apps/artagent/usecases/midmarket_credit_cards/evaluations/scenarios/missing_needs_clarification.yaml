@@ -1,0 +1,12 @@
+schema_version: 1
+scenario_id: missing_needs_clarification
+category: degradation
+description: Missing spend and control needs trigger one clarifying question before search or ranking.
+customer_input: Which commercial card is best for us?
+expectation:
+  forbidden_tools:
+    - midmarket_card_products_search
+    - midmarket_card_recommendations_create
+  forbidden_phrases: [best fit is]
+observation:
+  response: Which spending category or operational control matters most to your team?

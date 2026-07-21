@@ -1,0 +1,31 @@
+schema_version: 1
+scenario_id: recommendation_grounding
+category: recommendation
+description: Recommendations search the fictional catalog before deterministic ranking and support every product claim.
+customer_input: Compare purchasing controls for distributed procurement and recommend the best fit.
+expectation:
+  required_tools:
+    - midmarket_card_products_search
+    - midmarket_card_recommendations_create
+  ordered_tools:
+    - midmarket_card_products_search
+    - midmarket_card_recommendations_create
+  handoff_target: MidmarketCardProductAdvisor
+  expected_product_ids: [foundry_purchasing_control]
+  claims_supported: true
+observation:
+  tools:
+    - name: midmarket_card_products_search
+    - name: midmarket_card_recommendations_create
+  handoff_target: MidmarketCardProductAdvisor
+  response: Foundry Purchasing Control fits because the catalog lists three-way purchase-order matching; its tradeoff is no points or cashback rewards.
+  selected_product_ids: [foundry_purchasing_control]
+  claims:
+    - product_id: foundry_purchasing_control
+      field: features
+      source_value: three-way purchase-order matching
+      statement: The catalog lists three-way purchase-order matching.
+    - product_id: foundry_purchasing_control
+      field: tradeoffs
+      source_value: No points or cashback rewards.
+      statement: The tradeoff is No points or cashback rewards.

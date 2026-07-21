@@ -1,0 +1,14 @@
+*
+!frontend
+!frontend/**
+!contracts
+!contracts/**
+!data
+!data/**
+
+frontend/node_modules
+frontend/dist
+frontend/dist-server
+frontend/*.tsbuildinfo
+frontend/.env*
+frontend/npm-debug.log*
