@@ -1,9 +1,9 @@
 # Commercial Card Advisor
 
-Commercial Card Advisor is a standalone voice and browser demonstration for mid-market
-commercial-card servicing and product recommendations. An operator selects one of five synthetic
-companies, places an Azure Communication Services call, and watches an evidence-backed account and
-product timeline while two specialized agents handle the conversation.
+Commercial Card Advisor is a standalone Azure voice and browser proof of concept for synthetic
+mid-market commercial-card servicing and grounded product recommendations. A customer can call by
+phone or use the web experience while two specialized agents handle the conversation and an
+operator follows the evidence-backed account and product timeline.
 
 This repository is a proof of concept. It is not a card application, credit decision,
 underwriting system, approval, or product offer. It contains no real customer, company, account,
@@ -22,23 +22,45 @@ or product data.
 
 ## Architecture
 
+The phone and web experiences converge on the same FastAPI voice backend. The backend owns the
+conversation, agent orchestration, tool execution, session state, and access to account and product
+data.
+
 ```mermaid
-flowchart LR
-    Browser[React operator workspace] --> Proxy[Authenticated Express proxy]
-    Proxy --> API[FastAPI backend]
-    API --> ACS[Azure Communication Services]
-    Phone[Customer phone] <-->|audio| ACS
-    ACS <-->|media WebSocket| API
-    API <-->|speech and tools| VoiceLive[Azure Voice Live]
-    API --> Search[(Azure AI Search)]
-    API --> Mongo[(Cosmos DB for MongoDB vCore)]
-    API --> Redis[(Azure Managed Redis)]
-    Redis -->|retained SSE projection| Proxy
+flowchart TB
+  Customer[Customer]
+
+  subgraph Channels[Customer channels]
+    Phone[Customer Phone<br/>PSTN / mobile call]
+    Web[Web Experience<br/>React session workspace]
+  end
+
+  ACS[Azure Communication Services<br/>Call control + audio WebSocket]
+  Backend[Voice Backend<br/>FastAPI + agent framework<br/>Voice Live orchestration, tools, and data access]
+
+  subgraph Connections[Direct backend connections]
+    VoiceLive[Azure Voice Live<br/>Managed realtime speech and conversation model]
+    Redis[(Redis<br/>Session, account reference, and conversation state)]
+    Mongo[(Azure Cosmos DB for MongoDB vCore<br/>Customers, cards, transactions, fees, and referrals)]
+    Search[(Azure AI Search<br/>Commercial-card product catalog)]
+  end
+
+  Customer -->|uses| Phone
+  Customer -->|uses| Web
+  Phone -->|phone call| ACS
+  ACS -->|live audio| Backend
+  Web -->|session API + live events| Backend
+  Backend --> VoiceLive
+  Backend --> Redis
+  Backend --> Mongo
+  Backend --> Search
 ```
 
-The browser cannot invoke model tools directly. The backend owns the session, selected synthetic
-account, voice lease, tool context, and all mutable resources. Search contains product documents
-only; account, transaction, transcript, consent, and referral data never enter the Search index.
+The browser cannot invoke model tools directly. The backend owns the selected synthetic account,
+voice lease, tool context, and all mutable resources. Customer account records are stored in Azure
+Cosmos DB for MongoDB vCore; Redis holds only active session state and the account reference.
+Product information is stored in Azure AI Search. Customer account, transaction, transcript,
+consent, and referral data never enter the product search index.
 
 ## Repository Layout
 
