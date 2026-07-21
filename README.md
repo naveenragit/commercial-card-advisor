@@ -178,11 +178,6 @@ demo scripts are in
 
 ## Project Origin and Attribution
 
-The Commercial Card Advisor application and commercial-card use case were independently designed
-and built for this repository. They were not included in the upstream
-[Azure-Samples Real-Time Voice Agent Accelerator](https://github.com/Azure-Samples/art-voice-agent-accelerator)
-project or inherited as an existing sample from that project.
-
 This implementation was developed by referencing and adapting selected architecture patterns,
 shared voice-agent runtime artifacts, and deployment conventions from the Real-Time Voice Agent
 Accelerator. The commercial-card domain model, synthetic datasets, specialized agents, product
