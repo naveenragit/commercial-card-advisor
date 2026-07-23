@@ -98,7 +98,7 @@ def test_standalone_deployment_retains_only_required_deployments_and_services() 
 
     assert "gpt-4o-transcribe" not in source
     assert 'name  = "AZURE_VOICELIVE_MODEL"' in source
-    assert 'value = "gpt-realtime-1.5"' in source
+    assert 'value = "gpt-realtime-2.1"' in source
     assert "cardapi-mcp" not in source
     assert "rtaudio-client" not in source
 

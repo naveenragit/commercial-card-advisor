@@ -25,7 +25,7 @@ export function ArchitecturePage() {
       <section className="diagram-shell" aria-label="Connected high-level architecture diagram">
         <svg
           className="desktop-diagram"
-          viewBox="0 0 1280 850"
+          viewBox="0 0 1280 1000"
           role="img"
           aria-labelledby="diagram-title diagram-description"
         >
@@ -33,8 +33,12 @@ export function ArchitecturePage() {
           <desc id="diagram-description">
             A customer uses a phone or web application. Phone calls pass through Azure Communication
             Services. Both routes connect to the voice backend. The backend connects directly to Azure
-            Voice Live, Redis, Azure Cosmos DB for MongoDB vCore for account records, and Azure AI Search
-            for product information.
+            Voice Live, with an Azure Speech plus gpt-4o alternate mode, plus Azure Managed Redis, Azure
+            Cosmos DB for MongoDB vCore for account records, and Azure AI Search for product information.
+            Azure Voice Live uses the byom-azure-openai-realtime profile to connect to an Azure AI Foundry
+            account that hosts the gpt-realtime-2.1 deployment. The account also hosts the gpt-4o cascade
+            chat model and text-embedding-3-large embeddings; the embeddings populate the product catalog
+            index.
           </desc>
           <defs>
             <marker
@@ -109,7 +113,7 @@ export function ArchitecturePage() {
             <text className="node-category" x="640" y="380" textAnchor="middle">ORCHESTRATOR</text>
             <text className="node-title" x="640" y="411" textAnchor="middle">Voice Backend</text>
             <text className="node-copy" x="640" y="438" textAnchor="middle">FastAPI + agent framework</text>
-            <text className="node-copy" x="640" y="459" textAnchor="middle">Voice Live orchestration</text>
+            <text className="node-copy" x="640" y="459" textAnchor="middle">Voice Live + Speech Cascade</text>
             <text className="node-copy" x="640" y="480" textAnchor="middle">Runs tools and controls data access</text>
           </g>
 
@@ -118,13 +122,13 @@ export function ArchitecturePage() {
             <text className="node-category" x="170" y="693" textAnchor="middle">AI SERVICE</text>
             <text className="node-title" x="170" y="722" textAnchor="middle">Azure Voice Live</text>
             <text className="node-copy" x="170" y="748" textAnchor="middle">Managed realtime speech</text>
-            <text className="node-copy" x="170" y="768" textAnchor="middle">and conversation model</text>
+            <text className="node-copy" x="170" y="768" textAnchor="middle">orchestration service</text>
           </g>
 
           <g className="node">
             <rect x="335" y="665" width="190" height="140" rx="10" />
             <text className="node-category" x="430" y="693" textAnchor="middle">STATE CACHE</text>
-            <text className="node-title" x="430" y="722" textAnchor="middle">Redis</text>
+            <text className="node-title" x="430" y="722" textAnchor="middle">Managed Redis</text>
             <text className="node-copy" x="430" y="748" textAnchor="middle">Session, account reference,</text>
             <text className="node-copy" x="430" y="768" textAnchor="middle">and conversation state</text>
           </g>
@@ -144,6 +148,21 @@ export function ArchitecturePage() {
             <text className="node-copy" x="1060" y="748" textAnchor="middle">Commercial card and product</text>
             <text className="node-copy" x="1060" y="768" textAnchor="middle">catalog index</text>
           </g>
+
+          <path className="connection" d="M 170 805 V 850" markerEnd="url(#arrow)" />
+          <text className="edge-label" x="186" y="835">BYOM: gpt-realtime-2.1</text>
+
+          <path className="connection" d="M 290 912 H 1060 V 807" markerEnd="url(#arrow)" />
+          <text className="edge-label" x="600" y="903">embeds catalog</text>
+
+          <g className="node service">
+            <rect x="50" y="850" width="240" height="140" rx="10" />
+            <text className="node-category" x="170" y="878" textAnchor="middle">MODEL HOST</text>
+            <text className="node-title" x="170" y="906" textAnchor="middle">Azure AI Foundry</text>
+            <text className="node-copy" x="170" y="930" textAnchor="middle">gpt-realtime-2.1 realtime</text>
+            <text className="node-copy" x="170" y="950" textAnchor="middle">gpt-4o cascade chat</text>
+            <text className="node-copy" x="170" y="970" textAnchor="middle">text-embedding-3-large embeddings</text>
+          </g>
         </svg>
 
         <div className="legend" aria-label="Diagram legend">
@@ -158,7 +177,7 @@ export function ArchitecturePage() {
       <p className="data-note">
         <strong>Data boundary:</strong>{" "}
         <span className="account-text">Customer account records</span> are stored in Azure Cosmos DB for
-        MongoDB vCore; Redis holds only the active session state and account reference.{" "}
+        MongoDB vCore; Azure Managed Redis holds only the active session state and account reference.{" "}
         <span className="product-text">Product information</span> is stored in the Azure AI Search catalog
         index. Customer account data is never placed in the product search index.
       </p>

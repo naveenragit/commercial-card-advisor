@@ -9,7 +9,7 @@ variable "environment_name" {
 }
 
 variable "location" {
-  description = "Azure region for the commercial-card resources and managed Voice Live model."
+  description = "Azure region for the commercial-card resources and Voice Live API."
   type        = string
 
   validation {
@@ -19,7 +19,7 @@ variable "location" {
       "swedencentral",
       "westus2",
     ], lower(var.location))
-    error_message = "location must support the managed gpt-realtime-1.5 Voice Live model: eastus2, southeastasia, swedencentral, or westus2."
+    error_message = "location must support the Voice Live API: eastus2, southeastasia, swedencentral, or westus2."
   }
 }
 

@@ -11,7 +11,8 @@ or product data.
 
 ## Experience
 
-- Real phone audio through Azure Communication Services and Azure Voice Live.
+- Real phone audio through Azure Communication Services and Azure Voice Live, using BYOM to reach
+  the `gpt-realtime-2.1` deployment in Azure AI Foundry.
 - Two YAML-defined agents for account service and product advice.
 - A React operator workspace with retained transcript, tool, account, and recommendation events.
 - Five synthetic account profiles, 30 synthetic transactions, six fee examples, and 20 fictional
@@ -37,10 +38,17 @@ flowchart TB
 
   ACS[Azure Communication Services<br/>Call control + audio WebSocket]
   Backend[Voice Backend<br/>FastAPI + agent framework<br/>Voice Live orchestration, tools, and data access]
+  VoiceLive[Azure Voice Live<br/>Managed realtime speech service]
+  Cascade[Speech Cascade alternate mode<br/>Azure Speech STT and TTS]
+
+  subgraph Foundry[Azure AI Foundry account]
+    Realtime[gpt-realtime-2.1<br/>Realtime voice model]
+    Chat[gpt-4o<br/>Cascade chat model]
+    Embed[text-embedding-3-large<br/>Embeddings]
+  end
 
   subgraph Connections[Direct backend connections]
-    VoiceLive[Azure Voice Live<br/>Managed realtime speech and conversation model]
-    Redis[(Redis<br/>Session, account reference, and conversation state)]
+    Redis[(Azure Managed Redis<br/>Session, account reference, and conversation state)]
     Mongo[(Azure Cosmos DB for MongoDB vCore<br/>Customers, cards, transactions, fees, and referrals)]
     Search[(Azure AI Search<br/>Commercial-card product catalog)]
   end
@@ -50,15 +58,24 @@ flowchart TB
   Phone -->|phone call| ACS
   ACS -->|live audio| Backend
   Web -->|session API + live events| Backend
-  Backend --> VoiceLive
+  Backend -->|primary voice path| VoiceLive
+  Backend -.->|fallback path| Cascade
+  VoiceLive -->|BYOM: gpt-realtime-2.1| Realtime
+  Cascade -->|reasoning| Chat
   Backend --> Redis
   Backend --> Mongo
   Backend --> Search
+  Embed -->|indexes catalog| Search
 ```
+
+The Voice Live connection uses the `byom-azure-openai-realtime` profile. Voice Live owns the
+realtime speech session while the `gpt-realtime-2.1` deployment remains hosted in Azure AI
+Foundry. Speech Cascade is an alternate orchestration mode, not automatic failover.
 
 The browser cannot invoke model tools directly. The backend owns the selected synthetic account,
 voice lease, tool context, and all mutable resources. Customer account records are stored in Azure
-Cosmos DB for MongoDB vCore; Redis holds only active session state and the account reference.
+Cosmos DB for MongoDB vCore; Azure Managed Redis holds only active session state and the account
+reference.
 Product information is stored in Azure AI Search. Customer account, transaction, transcript,
 consent, and referral data never enter the product search index.
 

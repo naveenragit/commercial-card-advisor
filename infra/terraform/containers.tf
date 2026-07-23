@@ -167,7 +167,7 @@ resource "azurerm_container_app" "backend" {
       }
       env {
         name  = "AZURE_VOICELIVE_MODEL"
-        value = "gpt-realtime-1.5"
+        value = "gpt-realtime-2.1"
       }
       env {
         name  = "USE_DEFAULT_CREDENTIAL"

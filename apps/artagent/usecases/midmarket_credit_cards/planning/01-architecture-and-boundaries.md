@@ -71,7 +71,7 @@ flowchart TB
 
     subgraph BackendContainer[Existing FastAPI Container App]
         BrowserEndpoint[Browser voice endpoint]
-        Voice[VoiceLive or SpeechCascade]
+        Voice[VoiceLive BYOM gpt-realtime-2.1 or SpeechCascade gpt-4o]
         Broker[Session event broker]
         Agui[FastAPI AG-UI adapter]
         Api[Use-case REST API]

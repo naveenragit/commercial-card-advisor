@@ -10,16 +10,18 @@ Terraform creates:
 - one resource group and user-assigned managed identity;
 - one Azure Container Registry and Container Apps environment;
 - one FastAPI backend Container App and one React/Express frontend Container App;
-- one AI Services account for Speech, Azure OpenAI, embeddings, and managed Voice Live;
-- one `gpt-4o` deployment for Speech Cascade fallback;
+- one AI Services account for Speech, Azure OpenAI, embeddings, and the Voice Live API;
+- one `gpt-4o` deployment for the alternate Speech Cascade mode;
 - one `text-embedding-3-large` deployment for product indexing;
 - one Azure Communication Services resource and Event Grid system topic;
 - one Basic Azure AI Search service;
 - one M10 Cosmos DB for MongoDB vCore cluster; and
 - one B0 Azure Managed Redis instance.
 
-The managed `gpt-realtime-1.5` Voice Live model is selected by name and is not provisioned as a
-model deployment. The backend authenticates to Azure services with its managed identity.
+The `gpt-realtime-2.1` deployment is a Voice Live BYOM prerequisite and is not provisioned by
+Terraform. It must exist in the Azure AI Foundry account addressed by `AZURE_VOICELIVE_ENDPOINT`
+before the backend starts. Both agents select the `byom-azure-openai-realtime` profile, and the
+backend authenticates to Azure services with its managed identity.
 
 This is a single-replica development topology. It does not provision private endpoints, zone
 redundancy, production monitoring, backup policy, WAF, or disaster recovery.
@@ -34,7 +36,10 @@ redundancy, production monitoring, backup policy, WAF, or disaster recovery.
 | `ACS_SOURCE_PHONE_NUMBER` | Acquired voice-capable number in E.164 format |
 
 The deployment principal must be allowed to create role assignments. Capacity and service
-availability should be checked before provisioning.
+availability should be checked before provisioning. The Foundry resource that owns the Voice Live
+endpoint must contain a deployment named `gpt-realtime-2.1` and have the required Voice Live BYOM
+identity permissions. When the model is hosted in another Foundry resource, configure the supported
+cross-resource override and RBAC before deployment.
 
 ## 1. Provision Infrastructure
 
@@ -100,12 +105,14 @@ Terraform sets:
 
 - `AGENT_SCENARIO=midmarket_credit_cards`;
 - `ACS_STREAMING_MODE=voice_live`;
-- `AZURE_VOICELIVE_MODEL=gpt-realtime-1.5`;
+- `AZURE_VOICELIVE_MODEL=gpt-realtime-2.1`;
 - `USE_DEFAULT_CREDENTIAL=true`; and
 - `VOICELIVE_WARMUP_ENABLED=false`.
 
-The two commercial-card agents also declare `gpt-realtime-1.5`. Their Speech Cascade fallback is
-`gpt-4o`, matching the deployment created by Terraform.
+The two commercial-card agents declare `gpt-realtime-2.1` and
+`byom.mode=byom-azure-openai-realtime`. Their alternate Speech Cascade model is `gpt-4o`, matching
+the deployment created by Terraform. The application does not automatically fail over from Voice
+Live to Speech Cascade.
 
 ## Verification
 

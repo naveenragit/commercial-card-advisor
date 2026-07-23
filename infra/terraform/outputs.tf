@@ -43,7 +43,7 @@ output "AZURE_VOICELIVE_ENDPOINT" {
 }
 
 output "AZURE_VOICELIVE_MODEL" {
-  value = "gpt-realtime-1.5"
+  value = "gpt-realtime-2.1"
 }
 
 output "ACS_ENDPOINT" {

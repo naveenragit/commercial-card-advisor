@@ -16,9 +16,12 @@ voice:
   rate: "-4%"
 
 voicelive_model:
-  deployment_id: gpt-realtime-1.5
+  deployment_id: gpt-realtime-2.1
   temperature: 0.3
   max_tokens: 2048
+
+byom:
+  mode: byom-azure-openai-realtime
 
 cascade_model:
   deployment_id: gpt-4o

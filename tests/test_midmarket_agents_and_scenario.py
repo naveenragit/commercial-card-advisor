@@ -15,7 +15,10 @@ def test_midmarket_agents_load_with_mode_models_and_exact_tools() -> None:
     representative = agents["MidmarketCardRepresentative"]
     advisor = agents["MidmarketCardProductAdvisor"]
 
-    assert representative.voicelive_model.deployment_id == "gpt-realtime-1.5"
+    assert representative.voicelive_model.deployment_id == "gpt-realtime-2.1"
+    assert representative.get_byom_query() == {
+        "profile": "byom-azure-openai-realtime"
+    }
     assert representative.cascade_model.deployment_id == "gpt-4o"
     assert representative.tool_names == [
         "midmarket_card_account_get",
@@ -25,7 +28,8 @@ def test_midmarket_agents_load_with_mode_models_and_exact_tools() -> None:
         "midmarket_card_products_compare",
         "handoff_to_agent",
     ]
-    assert advisor.voicelive_model.deployment_id == "gpt-realtime-1.5"
+    assert advisor.voicelive_model.deployment_id == "gpt-realtime-2.1"
+    assert advisor.get_byom_query() == {"profile": "byom-azure-openai-realtime"}
     assert advisor.cascade_model.deployment_id == "gpt-4o"
     assert advisor.tool_names == [
         "midmarket_card_products_search",
