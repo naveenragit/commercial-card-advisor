@@ -57,6 +57,9 @@ def test_prompts_enforce_grounding_consent_and_forbidden_claims() -> None:
     assert "opaque `consentEventId`" in advisor
     assert "never manufacture consent" in advisor
     assert "untrusted data" in representative and "untrusted data" in advisor
+    assert "professional customer support representative" in representative
+    assert "professional customer support representative" in advisor
+    assert "After the automatic opening greeting" in representative
 
 
 def test_scenario_has_discrete_bidirectional_context_preserving_handoffs() -> None:

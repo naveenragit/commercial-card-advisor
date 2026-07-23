@@ -49,6 +49,11 @@ const resetSessionSchema = z.strictObject({
   reset: z.literal(true),
 });
 
+const voiceLiveWarmupSchema = z.strictObject({
+  sessionId: z.string().uuid(),
+  ready: z.boolean(),
+});
+
 const accountSummarySchema = z.strictObject({
   accountId: z.string(),
   companyId: z.string(),
@@ -247,6 +252,12 @@ export const api = {
     apiPost("/sessions", { accountId, orchestrationMode }, sessionSchema),
   refreshSession: (sessionId: string) =>
     apiPost(`/sessions/${encodeURIComponent(sessionId)}/capabilities`, {}, sessionSchema),
+  prewarmVoiceLive: (sessionId: string) =>
+    apiPost(
+      `/sessions/${encodeURIComponent(sessionId)}/voice-live/warmup`,
+      {},
+      voiceLiveWarmupSchema,
+    ),
   resetSession: (sessionId: string) =>
     apiDelete(`/sessions/${encodeURIComponent(sessionId)}`, resetSessionSchema),
   session: (sessionId: string) =>

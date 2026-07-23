@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   createSession: vi.fn(),
   events: [] as ProjectionContract[],
   initiatePhoneCall: vi.fn(),
+  prewarmVoiceLive: vi.fn(),
   product: vi.fn(),
   recommendation: vi.fn(),
   referral: vi.fn(),
@@ -33,6 +34,7 @@ vi.mock("../lib/api", () => ({
     consent: mocks.consent,
     createSession: mocks.createSession,
     initiatePhoneCall: mocks.initiatePhoneCall,
+    prewarmVoiceLive: mocks.prewarmVoiceLive,
     product: mocks.product,
     recommendation: mocks.recommendation,
     referral: mocks.referral,
@@ -166,10 +168,37 @@ beforeEach(() => {
     companyId: "company-lantern",
     companyName: "Lantern Peak Consulting (Synthetic)",
   });
+  mocks.prewarmVoiceLive.mockResolvedValue({ sessionId, ready: true });
+  mocks.initiatePhoneCall.mockResolvedValue({
+    call_id: "call-test",
+    status: "initiating",
+    target_number: "+12065550100",
+    message: "Call initiated",
+    streaming_mode: "voice_live",
+    initiated_at: null,
+    details: null,
+  });
   mocks.resetSession.mockResolvedValue({ sessionId, reset: true });
 });
 
 describe("live commercial card demo controls", () => {
+  it("pre-warms realtime on session load and checks readiness before dialing", async () => {
+    const user = userEvent.setup();
+    renderLiveWorkspace();
+
+    await screen.findByRole("option", { name: /Alder Grove Components/ });
+    await user.click(screen.getByRole("button", { name: "Start session" }));
+    await waitFor(() => expect(mocks.prewarmVoiceLive).toHaveBeenCalledWith(sessionId));
+
+    await user.type(screen.getByRole("textbox", { name: "Phone number (US)" }), "2065550100");
+    await user.click(screen.getByRole("button", { name: "Call phone" }));
+
+    await waitFor(() => expect(mocks.prewarmVoiceLive).toHaveBeenCalledTimes(2));
+    expect(mocks.initiatePhoneCall).toHaveBeenCalledWith(sessionId, "+12065550100");
+    expect(mocks.prewarmVoiceLive.mock.invocationCallOrder[1])
+      .toBeLessThan(mocks.initiatePhoneCall.mock.invocationCallOrder[0]);
+  });
+
   it("uses the selected account and waits for call connection before loading it", async () => {
     const user = userEvent.setup();
     mocks.events = [accountReferenceEvent];
@@ -190,7 +219,7 @@ describe("live commercial card demo controls", () => {
     expect(mocks.account).not.toHaveBeenCalled();
 
     mocks.events = [runStartedEvent, accountReferenceEvent];
-    await user.type(screen.getByRole("textbox", { name: "Phone number" }), "2065550100");
+    await user.type(screen.getByRole("textbox", { name: "Phone number (US)" }), "2065550100");
 
     await waitFor(() => expect(mocks.account).toHaveBeenCalledWith(sessionId));
     expect(await screen.findByText("Lantern Peak Consulting (Synthetic)")).toBeInTheDocument();

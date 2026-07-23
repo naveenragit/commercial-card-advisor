@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime
+from unittest.mock import AsyncMock
 
 import pytest
 from apps.artagent.usecases.midmarket_credit_cards.backend.api.sessions import (
@@ -188,6 +189,30 @@ def test_owner_can_refresh_capabilities_without_creating_another_session() -> No
     assert payload["sessionId"] == created["sessionId"]
     assert payload["capabilities"]["voice"] != created["capabilities"]["voice"]
     assert payload["capabilities"]["projection"] != created["capabilities"]["projection"]
+
+
+def test_owner_can_pre_warm_voice_live_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    from apps.artagent.backend.voice.voicelive import handler as voicelive_handler
+
+    prepare = AsyncMock(return_value=True)
+    monkeypatch.setattr(voicelive_handler, "prepare_voicelive_session_warmup", prepare)
+    app = create_test_app()
+    with TestClient(app) as client:
+        created = client.post(
+            "/api/v1/usecases/midmarket-credit-cards/sessions",
+            json={"accountId": "account-a", "orchestrationMode": "voice_live"},
+        ).json()
+        warmed = client.post(
+            f"/api/v1/usecases/midmarket-credit-cards/sessions/{created['sessionId']}/voice-live/warmup"
+        )
+
+    assert warmed.status_code == 200
+    assert warmed.json() == {"sessionId": created["sessionId"], "ready": True}
+    prepare.assert_awaited_once_with(
+        app.state,
+        session_id=created["sessionId"],
+        scenario_name="midmarket_credit_cards",
+    )
 
 
 def test_owner_can_reset_session_and_remove_retained_projection() -> None:

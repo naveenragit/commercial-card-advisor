@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import time
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from fastapi import HTTPException
 
 from apps.artagent.backend.api.v1.endpoints.calls import (
     _authorize_managed_session_correlation,
+    _bind_voicelive_warmup_to_call,
 )
 from apps.artagent.usecases.midmarket_credit_cards.backend.proxy_security import (
     ProxyAssertionAuthority,
@@ -106,3 +108,60 @@ async def test_unmanaged_call_correlation_preserves_generic_call_behavior(
     request = request_for(binding, None)
 
     await _authorize_managed_session_correlation(request, "legacy-session")
+
+
+@pytest.mark.asyncio
+async def test_outbound_call_promotes_page_warmup_without_starting_another(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.artagent.backend.voice.voicelive import handler as voicelive_handler
+
+    promote = AsyncMock(return_value=True)
+    start = Mock()
+    monkeypatch.setattr(voicelive_handler, "promote_voicelive_session_warmup", promote)
+    monkeypatch.setattr(voicelive_handler, "start_voicelive_call_warmup", start)
+    app_state = SimpleNamespace()
+
+    await _bind_voicelive_warmup_to_call(
+        app_state,
+        call_connection_id="call-1",
+        session_id="session-1",
+        scenario_name="midmarket_credit_cards",
+        user_email=None,
+    )
+
+    promote.assert_awaited_once_with(
+        app_state,
+        session_id="session-1",
+        call_connection_id="call-1",
+    )
+    start.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_outbound_call_starts_fallback_when_page_warmup_is_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.artagent.backend.voice.voicelive import handler as voicelive_handler
+
+    promote = AsyncMock(return_value=False)
+    start = Mock()
+    monkeypatch.setattr(voicelive_handler, "promote_voicelive_session_warmup", promote)
+    monkeypatch.setattr(voicelive_handler, "start_voicelive_call_warmup", start)
+    app_state = SimpleNamespace()
+
+    await _bind_voicelive_warmup_to_call(
+        app_state,
+        call_connection_id="call-2",
+        session_id="session-2",
+        scenario_name="midmarket_credit_cards",
+        user_email=None,
+    )
+
+    start.assert_called_once_with(
+        app_state,
+        call_connection_id="call-2",
+        session_id="session-2",
+        scenario_name="midmarket_credit_cards",
+        user_email=None,
+    )

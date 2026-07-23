@@ -130,6 +130,20 @@ export function LiveWorkspace() {
 
   const projection = useProjectionSession(session);
 
+  const warmupSessionId = session?.sessionId;
+  useEffect(() => {
+    if (!warmupSessionId) return;
+    let active = true;
+    void api.prewarmVoiceLive(warmupSessionId)
+      .then(({ ready }) => {
+        if (active) console.info(`${demoLogPrefix} realtime warmup ready=${ready}`);
+      })
+      .catch(() => {
+        if (active) console.info(`${demoLogPrefix} realtime warmup deferred to call start`);
+      });
+    return () => { active = false; };
+  }, [warmupSessionId]);
+
   useEffect(() => {
     console.info(`${demoLogPrefix} projection state=${projection.state}`);
   }, [projection.state]);
@@ -141,7 +155,14 @@ export function LiveWorkspace() {
   );
 
   const initiateCall = useMutation({
-    mutationFn: () => api.initiatePhoneCall(session!.sessionId, toE164Us(phoneNumber)),
+    mutationFn: async () => {
+      try {
+        await api.prewarmVoiceLive(session!.sessionId);
+      } catch {
+        console.info(`${demoLogPrefix} realtime warmup unavailable; dialing with fallback`);
+      }
+      return api.initiatePhoneCall(session!.sessionId, toE164Us(phoneNumber));
+    },
     onMutate: () => {
       setStartupError(null);
       setCallBaselineSequence(

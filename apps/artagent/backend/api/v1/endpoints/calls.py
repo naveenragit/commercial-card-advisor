@@ -134,6 +134,36 @@ async def _authorize_managed_session_correlation(
         ) from exc
 
 
+async def _bind_voicelive_warmup_to_call(
+    app_state: Any,
+    *,
+    call_connection_id: str,
+    session_id: str,
+    scenario_name: str | None,
+    user_email: str | None,
+) -> None:
+    """Promote page warmup to the ACS call, or start the call-time fallback."""
+    from apps.artagent.backend.voice.voicelive.handler import (
+        promote_voicelive_session_warmup,
+        start_voicelive_call_warmup,
+    )
+
+    promoted = await promote_voicelive_session_warmup(
+        app_state,
+        session_id=session_id,
+        call_connection_id=call_connection_id,
+    )
+    if promoted:
+        return
+    start_voicelive_call_warmup(
+        app_state,
+        call_connection_id=call_connection_id,
+        session_id=session_id,
+        scenario_name=scenario_name,
+        user_email=user_email,
+    )
+
+
 def create_call_event(event_type: str, call_id: str, data: dict) -> CloudEvent:
     """
     Create a CloudEvent for call-related operations using the V1 event system.
@@ -337,12 +367,8 @@ async def initiate_call(
                             )
 
                         if effective_stream_mode == StreamMode.VOICE_LIVE:
-                            from apps.artagent.backend.voice.voicelive.handler import (
-                                start_voicelive_call_warmup,
-                            )
-
                             context = request.context or {}
-                            start_voicelive_call_warmup(
+                            await _bind_voicelive_warmup_to_call(
                                 http_request.app.state,
                                 call_connection_id=call_id,
                                 session_id=browser_session_id or call_id,

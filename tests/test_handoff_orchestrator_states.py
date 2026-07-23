@@ -170,6 +170,31 @@ def _make_cascade_adapter(resolution: HandoffResolution) -> CascadeOrchestratorA
 
 
 @pytest.mark.asyncio
+async def test_voicelive_session_ready_starts_call_with_greeting_once() -> None:
+    resolution = HandoffResolution(
+        success=True,
+        target_agent="Advisor",
+        handoff_type="discrete",
+        share_context=True,
+    )
+    orchestrator, _ = _make_voicelive_orchestrator(resolution)
+    greeting = "Hello, thanks for calling about your commercial card account."
+    agent = orchestrator.agents["Concierge"]
+    agent.trigger_voicelive_response = AsyncMock()
+    orchestrator._pending_greeting = greeting
+    orchestrator._pending_greeting_agent = "Concierge"
+    event = SimpleNamespace(session=SimpleNamespace(id="session-1", voice="alloy"))
+
+    await orchestrator._handle_session_updated(event)
+    await orchestrator._handle_session_updated(event)
+
+    agent.trigger_voicelive_response.assert_awaited_once_with(
+        orchestrator.conn,
+        say=greeting,
+    )
+
+
+@pytest.mark.asyncio
 async def test_voicelive_discrete_handoff_success_state() -> None:
     from apps.artagent.backend.registries.toolstore import ToolExecutionContext
 

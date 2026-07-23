@@ -222,6 +222,61 @@ async def test_start_and_consume_voicelive_warmup(monkeypatch: pytest.MonkeyPatc
 
 
 @pytest.mark.asyncio
+async def test_page_warmup_is_idempotent_and_promotes_to_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.artagent.backend.voice.voicelive import handler as voicelive_handler
+    from apps.artagent.backend.voice.voicelive.handler import VoiceLivePreparedConnection
+
+    app_state = SimpleNamespace()
+    prepared = VoiceLivePreparedConnection(
+        connection=object(),
+        connection_cm=MagicMock(),
+        credential=object(),
+        settings=object(),
+        model="gpt-realtime-2.1",
+        byom_query={"profile": "byom-azure-openai-realtime"},
+    )
+    prepare_count = 0
+
+    async def fake_prepare(**kwargs):
+        nonlocal prepare_count
+        prepare_count += 1
+        assert kwargs["call_connection_id"] == "session:session-page"
+        assert kwargs["session_id"] == "session-page"
+        assert kwargs["scenario_name"] == "midmarket_credit_cards"
+        return prepared
+
+    monkeypatch.setattr(voicelive_handler, "_prepare_voicelive_call_warmup", fake_prepare)
+
+    assert await voicelive_handler.prepare_voicelive_session_warmup(
+        app_state,
+        session_id="session-page",
+        scenario_name="midmarket_credit_cards",
+    )
+    assert await voicelive_handler.prepare_voicelive_session_warmup(
+        app_state,
+        session_id="session-page",
+        scenario_name="midmarket_credit_cards",
+    )
+    assert prepare_count == 1
+
+    assert await voicelive_handler.promote_voicelive_session_warmup(
+        app_state,
+        session_id="session-page",
+        call_connection_id="call-page",
+    )
+    consumed = await voicelive_handler.consume_voicelive_call_warmup(
+        app_state,
+        call_connection_id="call-page",
+        timeout_sec=1.0,
+    )
+
+    assert consumed is prepared
+    assert app_state.voicelive_warmups == {}
+
+
+@pytest.mark.asyncio
 async def test_consume_voicelive_warmup_timeout_returns_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

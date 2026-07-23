@@ -102,6 +102,10 @@ tracer = trace.get_tracer(__name__)
 
 _DTMF_FLUSH_DELAY_SECONDS = 1.5
 _VOICELIVE_WARMUP_WAIT_SECONDS = 0.75
+_VOICELIVE_SESSION_WARMUP_WAIT_SECONDS = 8.0
+_VOICELIVE_SESSION_WARMUP_MAX_AGE_SECONDS = 30.0
+_VOICELIVE_CALL_WARMUP_MAX_AGE_SECONDS = 90.0
+_VOICELIVE_SESSION_WARMUP_PREFIX = "session:"
 
 
 @dataclass
@@ -2549,6 +2553,222 @@ def _voicelive_warmup_registry(app_state: Any) -> tuple[dict[str, asyncio.Task],
     return registry, lock
 
 
+def _voicelive_session_warmup_key(session_id: str) -> str:
+    return f"{_VOICELIVE_SESSION_WARMUP_PREFIX}{session_id}"
+
+
+def _prepared_connection_is_fresh(
+    prepared: VoiceLivePreparedConnection | None,
+    *,
+    max_age_seconds: float,
+) -> bool:
+    return bool(
+        prepared
+        and not prepared.claimed
+        and time.perf_counter() - prepared.created_at <= max_age_seconds
+    )
+
+
+async def _close_voicelive_warmup_task(task: asyncio.Task) -> None:
+    with contextlib.suppress(asyncio.CancelledError, Exception):
+        prepared = await asyncio.shield(task)
+        if prepared:
+            await prepared.close()
+
+
+def _close_voicelive_warmup_task_when_ready(task: asyncio.Task) -> None:
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return
+    loop.create_task(_close_voicelive_warmup_task(task))
+
+
+async def _expire_voicelive_session_warmup(
+    app_state: Any,
+    *,
+    warmup_key: str,
+    task: asyncio.Task,
+) -> None:
+    registry, lock = _voicelive_warmup_registry(app_state)
+    async with lock:
+        if registry.get(warmup_key) is not task:
+            return
+        registry.pop(warmup_key, None)
+    await _close_voicelive_warmup_task(task)
+
+
+def _schedule_voicelive_session_warmup_expiry(
+    app_state: Any,
+    *,
+    warmup_key: str,
+    task: asyncio.Task,
+) -> None:
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return
+
+    def _arm_expiry(_: asyncio.Task) -> None:
+        loop.call_later(
+            _VOICELIVE_SESSION_WARMUP_MAX_AGE_SECONDS,
+            lambda: loop.create_task(
+                _expire_voicelive_session_warmup(
+                    app_state,
+                    warmup_key=warmup_key,
+                    task=task,
+                )
+            ),
+        )
+
+    task.add_done_callback(_arm_expiry)
+
+
+async def prepare_voicelive_session_warmup(
+    app_state: Any,
+    *,
+    session_id: str | None,
+    scenario_name: str | None = None,
+    user_email: str | None = None,
+    timeout_sec: float = _VOICELIVE_SESSION_WARMUP_WAIT_SECONDS,
+) -> bool:
+    """Prepare one silent VoiceLive connection for an owner-bound browser session."""
+    if not app_state or not session_id:
+        return False
+    if os.getenv("VOICELIVE_PAGE_WARMUP_ENABLED", "true").strip().lower() in {
+        "0",
+        "false",
+        "no",
+        "off",
+    }:
+        return False
+
+    registry, lock = _voicelive_warmup_registry(app_state)
+    warmup_key = _voicelive_session_warmup_key(session_id)
+    stale_task: asyncio.Task | None = None
+
+    async with lock:
+        task = registry.get(warmup_key)
+        if task and task.done():
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                prepared = task.result()
+                if _prepared_connection_is_fresh(
+                    prepared,
+                    max_age_seconds=_VOICELIVE_SESSION_WARMUP_MAX_AGE_SECONDS,
+                ):
+                    return True
+            stale_task = registry.pop(warmup_key, None)
+            task = None
+
+        if task is None:
+            task = asyncio.create_task(
+                _prepare_voicelive_call_warmup(
+                    app_state=app_state,
+                    call_connection_id=warmup_key,
+                    session_id=session_id,
+                    scenario_name=scenario_name,
+                    user_email=user_email,
+                ),
+                name=f"voicelive-page-warmup-{session_id[-8:]}",
+            )
+            registry[warmup_key] = task
+            _schedule_voicelive_session_warmup_expiry(
+                app_state,
+                warmup_key=warmup_key,
+                task=task,
+            )
+
+    if stale_task:
+        await _close_voicelive_warmup_task(stale_task)
+
+    try:
+        prepared = await asyncio.wait_for(asyncio.shield(task), timeout=timeout_sec)
+        ready = _prepared_connection_is_fresh(
+            prepared,
+            max_age_seconds=_VOICELIVE_SESSION_WARMUP_MAX_AGE_SECONDS,
+        )
+        logger.info(
+            "[VoiceLive Warmup] page warmup ready=%s | session=%s model=%s",
+            ready,
+            session_id,
+            prepared.model if prepared else "(none)",
+        )
+        return ready
+    except asyncio.TimeoutError:
+        logger.info(
+            "[VoiceLive Warmup] page warmup still preparing after %.0fms | session=%s",
+            timeout_sec * 1000,
+            session_id,
+        )
+        return False
+    except Exception:
+        logger.debug("VoiceLive page warmup failed | session=%s", session_id, exc_info=True)
+        return False
+
+
+async def promote_voicelive_session_warmup(
+    app_state: Any,
+    *,
+    session_id: str | None,
+    call_connection_id: str | None,
+) -> bool:
+    """Move a fresh page-prepared connection to the real ACS call correlation ID."""
+    if not app_state or not session_id or not call_connection_id:
+        return False
+
+    registry, lock = _voicelive_warmup_registry(app_state)
+    warmup_key = _voicelive_session_warmup_key(session_id)
+    stale_task: asyncio.Task | None = None
+
+    async with lock:
+        task = registry.pop(warmup_key, None)
+        if not task:
+            return False
+        if task.done():
+            try:
+                prepared = task.result()
+            except (asyncio.CancelledError, Exception):
+                return False
+            if not _prepared_connection_is_fresh(
+                prepared,
+                max_age_seconds=_VOICELIVE_SESSION_WARMUP_MAX_AGE_SECONDS,
+            ):
+                stale_task = task
+            else:
+                registry[call_connection_id] = task
+        else:
+            registry[call_connection_id] = task
+
+    if stale_task:
+        await _close_voicelive_warmup_task(stale_task)
+        return False
+
+    logger.info(
+        "[VoiceLive Warmup] promoted page connection | session=%s call=%s",
+        session_id,
+        call_connection_id,
+    )
+    return True
+
+
+async def discard_voicelive_session_warmup(
+    app_state: Any,
+    *,
+    session_id: str | None,
+) -> None:
+    """Close a page-prepared connection when its browser session is reset."""
+    if not app_state or not session_id:
+        return
+    registry, lock = _voicelive_warmup_registry(app_state)
+    async with lock:
+        task = registry.pop(_voicelive_session_warmup_key(session_id), None)
+    if task:
+        if task.done():
+            await _close_voicelive_warmup_task(task)
+        else:
+            task.add_done_callback(_close_voicelive_warmup_task_when_ready)
+
+
 def start_voicelive_call_warmup(
     app_state: Any,
     *,
@@ -2631,7 +2851,19 @@ async def consume_voicelive_call_warmup(
         return None
 
     try:
-        return await asyncio.wait_for(asyncio.shield(task), timeout=timeout_sec)
+        prepared = await asyncio.wait_for(asyncio.shield(task), timeout=timeout_sec)
+        if not _prepared_connection_is_fresh(
+            prepared,
+            max_age_seconds=_VOICELIVE_CALL_WARMUP_MAX_AGE_SECONDS,
+        ):
+            if prepared:
+                await prepared.close()
+            logger.info(
+                "VoiceLive warmup expired before media attached | call=%s",
+                call_connection_id,
+            )
+            return None
+        return prepared
     except asyncio.TimeoutError:
         logger.debug(
             "VoiceLive warmup not ready after %.0fms | call=%s",
@@ -2667,7 +2899,7 @@ async def _prepare_voicelive_call_warmup(
         "timeout": settings.ws_timeout,
     }
 
-    agents, effective_start_agent, connection_model, byom_query, system_vars = (
+    _, effective_start_agent, connection_model, byom_query, _ = (
         await _resolve_voicelive_warmup_config(
             app_state=app_state,
             session_id=session_id,
@@ -2695,29 +2927,14 @@ async def _prepare_voicelive_call_warmup(
         byom_query=byom_query,
     )
 
-    try:
-        start_agent_obj = agents.get(effective_start_agent) if agents else None
-        if start_agent_obj is not None:
-            await start_agent_obj.apply_voicelive_session(
-                connection,
-                system_vars=system_vars,
-                say=None,
-                session_id=session_id,
-                call_connection_id=call_connection_id,
-            )
-            prepared.session_prepared = True
-        logger.info(
-            "[VoiceLive Warmup] prepared connection | call=%s session=%s model=%s agent=%s session_prepared=%s",
-            call_connection_id,
-            session_id,
-            connection_model,
-            effective_start_agent,
-            prepared.session_prepared,
-        )
-        return prepared
-    except Exception:
-        await prepared.close()
-        raise
+    logger.info(
+        "[VoiceLive Warmup] prepared silent connection | call=%s session=%s model=%s agent=%s",
+        call_connection_id,
+        session_id,
+        connection_model,
+        effective_start_agent,
+    )
+    return prepared
 
 
 async def _resolve_voicelive_warmup_config(
@@ -2788,5 +3005,8 @@ __all__ = [
     "VoiceLiveSDKHandler",
     "VoiceLivePreparedConnection",
     "consume_voicelive_call_warmup",
+    "discard_voicelive_session_warmup",
+    "prepare_voicelive_session_warmup",
+    "promote_voicelive_session_warmup",
     "start_voicelive_call_warmup",
 ]

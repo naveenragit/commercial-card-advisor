@@ -94,6 +94,13 @@ class ResetSessionResponse(ApiModel):
     reset: bool = True
 
 
+class VoiceLiveWarmupResponse(ApiModel):
+    """Best-effort readiness result for an owner-bound Voice Live session."""
+
+    session_id: str
+    ready: bool
+
+
 class AttachProjectionRequest(ApiModel):
     """Authorization and cursor for an attach-only retained projection."""
 
@@ -273,6 +280,46 @@ async def refresh_session_capabilities(
     return _session_response(created)
 
 
+@router.post(
+    "/sessions/{session_id}/voice-live/warmup",
+    response_model=VoiceLiveWarmupResponse,
+    tags=["Mid-Market Cards"],
+)
+async def warm_voice_live_session(
+    session_id: str,
+    request: Request,
+    principal: PrincipalDependency,
+    authority: AuthorityDependency,
+) -> VoiceLiveWarmupResponse:
+    """Silently prepare the configured realtime model before an outbound call."""
+    try:
+        binding = await authority.authorize_session(session_id, principal=principal)
+    except SessionAuthorizationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "resource_not_found", "message": "Session is unavailable"},
+        ) from exc
+    if binding.orchestration_mode != OrchestrationMode.VOICE_LIVE.value:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "invalid_session_mode",
+                "message": "Voice Live warmup requires a Voice Live session",
+            },
+        )
+
+    from apps.artagent.backend.voice.voicelive.handler import (
+        prepare_voicelive_session_warmup,
+    )
+
+    ready = await prepare_voicelive_session_warmup(
+        request.app.state,
+        session_id=binding.session_id,
+        scenario_name=binding.scenario,
+    )
+    return VoiceLiveWarmupResponse(session_id=binding.session_id, ready=ready)
+
+
 @router.delete(
     "/sessions/{session_id}",
     response_model=ResetSessionResponse,
@@ -280,6 +327,7 @@ async def refresh_session_capabilities(
 )
 async def reset_session(
     session_id: str,
+    request: Request,
     principal: PrincipalDependency,
     authority: AuthorityDependency,
     projection: ProjectionStoreDependency,
@@ -305,6 +353,11 @@ async def reset_session(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={"code": "dependency_unavailable", "message": "Session reset is unavailable"},
         ) from exc
+    from apps.artagent.backend.voice.voicelive.handler import (
+        discard_voicelive_session_warmup,
+    )
+
+    await discard_voicelive_session_warmup(request.app.state, session_id=session_id)
     logger.info("Midmarket cards demo session reset completed")
     return ResetSessionResponse(session_id=session_id)
 
