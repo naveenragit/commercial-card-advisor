@@ -12,6 +12,7 @@ from apps.artagent.usecases.midmarket_credit_cards.backend.domain.datasets impor
 )
 from apps.artagent.usecases.midmarket_credit_cards.backend.domain.errors import (
     DependencyUnavailableError,
+    ResourceNotFoundError,
 )
 from apps.artagent.usecases.midmarket_credit_cards.backend.infrastructure.demo_catalog import (
     DemoCompanyCatalog,
@@ -31,6 +32,7 @@ from apps.artagent.usecases.midmarket_credit_cards.tools import (
     ACCOUNT_GET_SCHEMA,
     TOOL_NAMES,
     midmarket_card_account_get,
+    midmarket_card_current_card_compare,
     midmarket_card_fee_credit,
 )
 
@@ -64,6 +66,17 @@ class FakeFeeCredits:
 
     async def get_owned(self, **_kwargs):
         return self.credit
+
+
+class FakeProducts:
+    def __init__(self, products) -> None:
+        self._by_id = {product.product_id: product for product in products}
+
+    async def get_product(self, product_id, *, as_of):
+        try:
+            return self._by_id[product_id]
+        except KeyError as exc:
+            raise ResourceNotFoundError("Product was not found") from exc
 
 
 @pytest.mark.asyncio
@@ -411,3 +424,96 @@ async def test_prompt_like_catalog_fields_remain_inert_typed_data() -> None:
     assert {name: get_tool_definition(name) for name in TOOL_NAMES} == before
     assert "target_agent" not in result
     assert "handoff" not in result
+
+
+@pytest.mark.asyncio
+async def test_current_card_compare_returns_current_card_and_catalog_products() -> None:
+    dataset = load_curated_dataset()
+    account = dataset.accounts[0]
+    catalog_product = next(
+        product
+        for product in dataset.products
+        if product.product_id != account.current_cards[0].product_id
+    )
+    resources = MidmarketCardsDataResources(
+        catalog=DemoCompanyCatalog.from_dataset(dataset),
+        accounts=FakeAccounts(account),
+        fee_credits=FakeFeeCredits(),
+        products=FakeProducts(dataset.products),
+        recommendations=object(),
+        consents=object(),
+        referrals=object(),
+    )
+    context = ToolExecutionContext(
+        tenant_id="real-tenant",
+        subject="real-user",
+        session_id="session-demo",
+        account_id=account.account_id,
+        correlation_id="correlation-demo",
+        orchestration_mode="voice_live",
+        repositories=resources,
+    )
+
+    result = await midmarket_card_current_card_compare(
+        {"productIds": [catalog_product.product_id]},
+        context=context,
+    )
+
+    assert result["success"] is True
+    assert result["code"] == "current_card_compared"
+    current_cards = result["data"]["currentCards"]
+    assert len(current_cards) == 1
+    assert current_cards[0]["productName"] == account.current_cards[0].product_name
+    assert current_cards[0]["tradeoffs"]
+    assert current_cards[0]["termsSummary"]
+    assert result["data"]["products"][0]["productId"] == catalog_product.product_id
+
+
+@pytest.mark.asyncio
+async def test_current_card_compare_rejects_duplicate_and_missing_products() -> None:
+    dataset = load_curated_dataset()
+    account = dataset.accounts[0]
+    catalog_product = next(
+        product
+        for product in dataset.products
+        if product.product_id != account.current_cards[0].product_id
+    )
+    resources = MidmarketCardsDataResources(
+        catalog=DemoCompanyCatalog.from_dataset(dataset),
+        accounts=FakeAccounts(account),
+        fee_credits=FakeFeeCredits(),
+        products=FakeProducts(dataset.products),
+        recommendations=object(),
+        consents=object(),
+        referrals=object(),
+    )
+    context = ToolExecutionContext(
+        tenant_id="real-tenant",
+        subject="real-user",
+        session_id="session-demo",
+        account_id=account.account_id,
+        correlation_id="correlation-demo",
+        orchestration_mode="voice_live",
+        repositories=resources,
+    )
+
+    duplicate = await midmarket_card_current_card_compare(
+        {"productIds": [catalog_product.product_id, catalog_product.product_id]},
+        context=context,
+    )
+    assert duplicate["success"] is False
+    assert duplicate["code"] == "invalid_product_selection"
+
+    invalid = await midmarket_card_current_card_compare(
+        {"productIds": []},
+        context=context,
+    )
+    assert invalid["success"] is False
+    assert invalid["code"] == "invalid_arguments"
+
+    missing = await midmarket_card_current_card_compare(
+        {"productIds": ["nonexistent_product"]},
+        context=context,
+    )
+    assert missing["success"] is False
+    assert missing["data"] is None

@@ -26,6 +26,7 @@ REGISTRATION = UseCaseRegistration(
         "midmarket_card_products_search",
         "midmarket_card_recommendations_create",
         "midmarket_card_products_compare",
+        "midmarket_card_current_card_compare",
         "midmarket_card_referral_create",
     ),
     api_router=router,

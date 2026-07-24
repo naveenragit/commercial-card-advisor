@@ -5,8 +5,8 @@ handoff:
   trigger: handoff_midmarket_card_representative
 
 greeting: >-
-  Hello, thanks for calling about your commercial card account. I can help with
-  your company account and explore card options.
+  Hello, thanks for calling about your commercial card account. How can I help
+  you today?
 return_greeting: >-
   I can continue with your account question. What would you like to review?
 
@@ -16,12 +16,9 @@ voice:
   rate: "-4%"
 
 voicelive_model:
-  deployment_id: gpt-realtime-2.1
+  deployment_id: gpt-realtime-1.5
   temperature: 0.3
   max_tokens: 2048
-
-byom:
-  mode: byom-azure-openai-realtime
 
 cascade_model:
   deployment_id: gpt-4o
@@ -48,6 +45,7 @@ tools:
   - midmarket_card_products_search
   - midmarket_card_recommendations_create
   - midmarket_card_products_compare
+  - midmarket_card_current_card_compare
   - handoff_to_agent
 
 prompts:

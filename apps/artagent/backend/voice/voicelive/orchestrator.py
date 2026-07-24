@@ -118,11 +118,23 @@ def register_voicelive_orchestrator(session_id: str, orchestrator: "LiveOrchestr
     """Register a VoiceLive orchestrator for scenario updates."""
     # Clean up stale entries first (orchestrators that may have been orphaned)
     _cleanup_stale_orchestrators()
+    existing = _voicelive_orchestrators.get(session_id)
+    is_duplicate = existing is not None and existing is not orchestrator
+    if is_duplicate:
+        # Two live orchestrators for one session_id would each deliver an opening
+        # greeting — the classic "multiple greetings" symptom. Surface it loudly.
+        logger.warning(
+            "[Greeting] DUPLICATE VoiceLive orchestrator for session=%s — a previous "
+            "orchestrator is still registered; two sessions would each greet. registry_size=%d",
+            session_id,
+            len(_voicelive_orchestrators),
+        )
     _voicelive_orchestrators[session_id] = orchestrator
-    logger.debug(
-        "Registered VoiceLive orchestrator | session=%s registry_size=%d",
+    logger.info(
+        "[Greeting] registered VoiceLive orchestrator | session=%s registry_size=%d duplicate=%s",
         session_id,
         len(_voicelive_orchestrators),
+        is_duplicate,
     )
 
 
@@ -266,6 +278,14 @@ class LiveOrchestrator:
         self.visited_agents: set = set()
         self._pending_greeting: str | None = None
         self._pending_greeting_agent: str | None = None
+        # Monotonic greeting-intent id. Each _switch_to that queues a greeting bumps
+        # _pending_greeting_id; a greeting is delivered at most once per id even if
+        # SESSION_UPDATED fires repeatedly or the fallback task races the primary path.
+        # _delivered_greeting_id starts at -1 so the first queued greeting (id 0 or 1)
+        # is always eligible for a single delivery.
+        self._pending_greeting_id: int = 0
+        self._delivered_greeting_id: int = -1
+        self._session_updated_count: int = 0
         # Bounded deque to preserve last N user utterances for better handoff context
         self._user_message_history: deque[str] = deque(maxlen=5)
         self._last_user_message: str | None = None  # Keep for backward compatibility
@@ -1234,9 +1254,23 @@ class LiveOrchestrator:
     async def _handle_session_updated(self, event) -> None:
         """Handle SESSION_UPDATED event."""
         session_obj = getattr(event, "session", None)
-        session_id = getattr(session_obj, "id", "unknown") if session_obj else "unknown"
+        voicelive_session_id = getattr(session_obj, "id", "unknown") if session_obj else "unknown"
         voice_info = getattr(session_obj, "voice", None) if session_obj else None
-        logger.info("Session ready: %s | voice=%s", session_id, voice_info)
+        msg_session_id = getattr(self.messenger, "session_id", None) if self.messenger else None
+        self._session_updated_count += 1
+        logger.info(
+            "[Greeting] session_updated #%d | voicelive_session=%s app_session=%s call=%s "
+            "agent=%s pending_id=%d delivered_id=%d handoff_pending=%s voice=%s",
+            self._session_updated_count,
+            voicelive_session_id,
+            msg_session_id,
+            self.call_connection_id,
+            self.active,
+            self._pending_greeting_id,
+            self._delivered_greeting_id,
+            self._handoff_response_pending,
+            voice_info,
+        )
 
         if self.messenger:
             try:
@@ -1266,23 +1300,76 @@ class LiveOrchestrator:
         if self.audio:
             await self.audio.start_capture()
 
-        if self._pending_greeting and self._pending_greeting_agent == self.active:
-            self._cancel_pending_greeting_tasks()
-            try:
-                await self.agents[self.active].trigger_voicelive_response(
-                    self.conn,
-                    say=self._pending_greeting,
-                )
-            except asyncio.CancelledError:
-                raise
-            except Exception:
-                logger.warning(
-                    "[Greeting] Session-ready trigger failed; retrying via fallback", exc_info=True
-                )
-                self._schedule_greeting_fallback(self.active)
-            else:
-                self._pending_greeting = None
-                self._pending_greeting_agent = None
+        status = await self._deliver_pending_greeting(trigger="session_updated")
+        if status == "failed":
+            # Delivery attempt errored (not a duplicate) — retry shortly via fallback.
+            self._schedule_greeting_fallback(self.active)
+
+    async def _deliver_pending_greeting(self, *, trigger: str) -> str:
+        """Deliver the queued opening greeting at most once per queued intent.
+
+        Both SESSION_UPDATED and the fallback task call this. The monotonic
+        ``_pending_greeting_id`` / ``_delivered_greeting_id`` pair guarantees a
+        greeting is spoken only once even if SESSION_UPDATED fires multiple times
+        or the fallback races the primary path.
+
+        Returns one of: ``"delivered"``, ``"duplicate"``, ``"failed"``, ``"none"``.
+        """
+        greeting = self._pending_greeting
+        agent = self._pending_greeting_agent
+        greeting_id = self._pending_greeting_id
+        session_id = getattr(self.messenger, "session_id", None) if self.messenger else None
+
+        if not greeting or agent != self.active:
+            return "none"
+        if greeting_id <= self._delivered_greeting_id:
+            logger.info(
+                "[Greeting] duplicate suppressed | trigger=%s id=%d agent=%s session=%s call=%s",
+                trigger,
+                greeting_id,
+                agent,
+                session_id,
+                self.call_connection_id,
+            )
+            return "duplicate"
+
+        # Claim this greeting id BEFORE awaiting so a racing fallback or another
+        # SESSION_UPDATED cannot deliver the same greeting a second time.
+        self._delivered_greeting_id = greeting_id
+        self._cancel_pending_greeting_tasks()
+        logger.info(
+            "[Greeting] deliver | trigger=%s id=%d agent=%s session=%s call=%s len=%d",
+            trigger,
+            greeting_id,
+            agent,
+            session_id,
+            self.call_connection_id,
+            len(greeting),
+        )
+        try:
+            await self.agents[agent].trigger_voicelive_response(
+                self.conn,
+                say=greeting,
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.warning(
+                "[Greeting] delivery failed | trigger=%s id=%d agent=%s session=%s",
+                trigger,
+                greeting_id,
+                agent,
+                session_id,
+                exc_info=True,
+            )
+            # Roll back the claim so a fallback attempt can retry this same id.
+            if self._delivered_greeting_id == greeting_id:
+                self._delivered_greeting_id = greeting_id - 1
+            return "failed"
+
+        self._pending_greeting = None
+        self._pending_greeting_agent = None
+        return "delivered"
 
     async def _handle_speech_started(self) -> None:
         """Handle user speech started (barge-in)."""
@@ -1840,6 +1927,15 @@ class LiveOrchestrator:
             if greeting:
                 self._pending_greeting = greeting
                 self._pending_greeting_agent = agent_name
+                self._pending_greeting_id += 1
+                logger.info(
+                    "[Greeting] queued | id=%d agent=%s session=%s call=%s len=%d",
+                    self._pending_greeting_id,
+                    agent_name,
+                    getattr(self.messenger, "session_id", None) if self.messenger else None,
+                    self.call_connection_id,
+                    len(greeting),
+                )
             else:
                 self._pending_greeting = None
                 self._pending_greeting_agent = None
@@ -2606,22 +2702,9 @@ class LiveOrchestrator:
         async def _fallback() -> None:
             try:
                 await asyncio.sleep(0.35)
-                if self._pending_greeting and self._pending_greeting_agent == agent_name:
-                    logger.debug(
-                        "[GreetingFallback] Triggering fallback introduction for %s", agent_name
-                    )
-                    try:
-                        await self.agents[agent_name].trigger_voicelive_response(
-                            self.conn,
-                            say=self._pending_greeting,
-                        )
-                    except asyncio.CancelledError:
-                        raise
-                    except Exception:
-                        logger.debug("[GreetingFallback] Failed to deliver greeting", exc_info=True)
-                        return
-                    self._pending_greeting = None
-                    self._pending_greeting_agent = None
+                # Route through the shared idempotent deliverer so a fallback can
+                # never double-speak a greeting the primary path already delivered.
+                await self._deliver_pending_greeting(trigger="fallback")
             except asyncio.CancelledError:
                 raise
             except Exception:

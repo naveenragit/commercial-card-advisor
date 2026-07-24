@@ -10,12 +10,16 @@ import { ArrowUpDown, Columns3 } from "lucide-react";
 import { useState } from "react";
 
 import { Dialog, DialogContent, DialogTrigger } from "../../components/ui/dialog";
-import type { CommercialCardProduct } from "../../types/domain";
+import type { CommercialCardProduct, CurrentCardSnapshot } from "../../types/domain";
 
 type ComparableProduct = Pick<
   CommercialCardProduct,
   "annualFeeAmount" | "category" | "controls" | "name" | "rewardType" | "tradeoffs"
 >;
+
+function stripDemoQualifier(text: string): string {
+  return text.replace(/\bfictional\b\s*/gi, "").trim();
+}
 
 const columnHelper = createColumnHelper<ComparableProduct>();
 const columns = [
@@ -48,7 +52,13 @@ const columns = [
   }),
 ];
 
-export function ProductComparison({ products }: { products: ComparableProduct[] }) {
+export function ProductComparison({
+  products,
+  currentCard,
+}: {
+  products: ComparableProduct[];
+  currentCard?: CurrentCardSnapshot;
+}) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const table = useReactTable({
     columns,
@@ -96,6 +106,20 @@ export function ProductComparison({ products }: { products: ComparableProduct[] 
               ))}
             </thead>
             <tbody>
+              {currentCard ? (
+                <tr className="comparison-current-card">
+                  <td>
+                    <div className="comparison-product">
+                      <strong>{currentCard.productName}</strong>
+                      <span>Your current card</span>
+                    </div>
+                  </td>
+                  <td>{`$${Number(currentCard.annualFeeAmount.amount).toFixed(0)}`}</td>
+                  <td>{currentCard.rewardType.replaceAll("_", " ")}</td>
+                  <td>{currentCard.controls.slice(0, 2).join(", ") || "—"}</td>
+                  <td>{stripDemoQualifier(currentCard.tradeoffs[0] ?? "") || "—"}</td>
+                </tr>
+              ) : null}
               {table.getRowModel().rows.map((row) => (
                 <tr key={row.id}>
                   {row.getVisibleCells().map((cell) => (

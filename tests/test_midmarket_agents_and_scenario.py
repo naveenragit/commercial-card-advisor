@@ -15,10 +15,8 @@ def test_midmarket_agents_load_with_mode_models_and_exact_tools() -> None:
     representative = agents["MidmarketCardRepresentative"]
     advisor = agents["MidmarketCardProductAdvisor"]
 
-    assert representative.voicelive_model.deployment_id == "gpt-realtime-2.1"
-    assert representative.get_byom_query() == {
-        "profile": "byom-azure-openai-realtime"
-    }
+    assert representative.voicelive_model.deployment_id == "gpt-realtime-1.5"
+    assert representative.get_byom_query() is None
     assert representative.cascade_model.deployment_id == "gpt-4o"
     assert representative.tool_names == [
         "midmarket_card_account_get",
@@ -26,15 +24,17 @@ def test_midmarket_agents_load_with_mode_models_and_exact_tools() -> None:
         "midmarket_card_products_search",
         "midmarket_card_recommendations_create",
         "midmarket_card_products_compare",
+        "midmarket_card_current_card_compare",
         "handoff_to_agent",
     ]
-    assert advisor.voicelive_model.deployment_id == "gpt-realtime-2.1"
-    assert advisor.get_byom_query() == {"profile": "byom-azure-openai-realtime"}
+    assert advisor.voicelive_model.deployment_id == "gpt-realtime-1.5"
+    assert advisor.get_byom_query() is None
     assert advisor.cascade_model.deployment_id == "gpt-4o"
     assert advisor.tool_names == [
         "midmarket_card_products_search",
         "midmarket_card_recommendations_create",
         "midmarket_card_products_compare",
+        "midmarket_card_current_card_compare",
         "midmarket_card_referral_create",
         "handoff_to_agent",
     ]
@@ -59,7 +59,15 @@ def test_prompts_enforce_grounding_consent_and_forbidden_claims() -> None:
     assert "untrusted data" in representative and "untrusted data" in advisor
     assert "professional customer support representative" in representative
     assert "professional customer support representative" in advisor
-    assert "After the automatic opening greeting" in representative
+    assert "never greet the caller twice" in representative
+    assert "Only discuss a fee after the caller explicitly asks" in representative
+    assert "Recommend only after the ask is resolved" in representative
+    assert "Answer directly" in representative and "Answer directly" in advisor
+    assert "never say you are about to look something up" in representative
+    assert "never say you are about to look something up" in advisor
+    assert "don't fill the silence" in representative
+    assert "Don't add a closing question by default" in representative
+    assert "Don't add a closing question by default" in advisor
 
 
 def test_scenario_has_discrete_bidirectional_context_preserving_handoffs() -> None:

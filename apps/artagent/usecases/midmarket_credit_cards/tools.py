@@ -16,6 +16,7 @@ from pydantic import Field, ValidationError
 
 from .backend.api.resources import (
     AccountSummaryResponse,
+    CurrentCardDetailResponse,
     ProductDetailResponse,
     RecommendationResponse,
     ReferralResponse,
@@ -61,6 +62,10 @@ class ProductCompareArguments(ContractModel):
     product_ids: list[Identifier] = Field(min_length=2, max_length=3)
 
 
+class CurrentCardCompareArguments(ContractModel):
+    product_ids: list[Identifier] = Field(min_length=1, max_length=2)
+
+
 class FeeCreditArguments(ContractModel):
     fee_id: Identifier
 
@@ -102,6 +107,16 @@ PRODUCTS_COMPARE_SCHEMA = _tool_schema(
     "midmarket_card_products_compare",
     "Compare two or three catalog products using current grounded terms.",
     ProductCompareArguments,
+)
+CURRENT_CARD_COMPARE_SCHEMA = _tool_schema(
+    "midmarket_card_current_card_compare",
+    (
+        "Compare the caller's existing current card on the session-bound account "
+        "against one or two catalog products using current grounded terms. Use this "
+        "when the caller asks how their current or existing card compares to a new "
+        "product."
+    ),
+    CurrentCardCompareArguments,
 )
 REFERRAL_CREATE_SCHEMA = _tool_schema(
     "midmarket_card_referral_create",
@@ -384,6 +399,68 @@ async def midmarket_card_products_compare(
     }
 
 
+async def midmarket_card_current_card_compare(
+    raw_arguments: dict[str, Any],
+    *,
+    context: ToolExecutionContext,
+) -> dict[str, Any]:
+    """Compare the session-bound current card against one or two catalog products."""
+    try:
+        arguments = CurrentCardCompareArguments.model_validate(raw_arguments)
+    except ValidationError:
+        return _invalid_arguments()
+    if len(arguments.product_ids) != len(set(arguments.product_ids)):
+        return {
+            "success": False,
+            "code": "invalid_product_selection",
+            "message": "Choose one or two distinct products to compare.",
+            "data": None,
+        }
+    resources = _resources(context)
+    company = resources.catalog.resolve(context.account_id)
+    account = await resources.accounts.get_owned_account(
+        tenant_id=company.source_tenant_id,
+        subject_id=company.source_subject_id,
+        account_id=context.account_id,
+    )
+    now = datetime.now(UTC)
+    try:
+        products = [
+            await resources.products.get_product(product_id, as_of=now)
+            for product_id in arguments.product_ids
+        ]
+    except ResourceNotFoundError as exc:
+        return _business_failure(exc)
+    current_cards = [
+        CurrentCardDetailResponse.from_snapshot(card).model_dump(mode="json", by_alias=True)
+        for card in account.current_cards
+    ]
+    await _publish_custom(
+        context,
+        name="current_card_comparison_completed",
+        value={
+            "productIds": arguments.product_ids,
+            "currentCardProductIds": [card.product_id for card in account.current_cards],
+        },
+    )
+    return {
+        "success": True,
+        "code": "current_card_compared",
+        "message": "Current card and catalog product terms loaded for comparison.",
+        "data": {
+            "productIds": arguments.product_ids,
+            "currentCards": current_cards,
+            "products": [
+                ProductDetailResponse.from_product(product).model_dump(
+                    mode="json",
+                    by_alias=True,
+                )
+                for product in products
+            ],
+        },
+    }
+
+
 def _referral_idempotency_key(
     context: ToolExecutionContext,
     request: ReferralRequest,
@@ -483,6 +560,12 @@ register_tool(
     tags=_TAGS,
 )
 register_tool(
+    "midmarket_card_current_card_compare",
+    CURRENT_CARD_COMPARE_SCHEMA,
+    midmarket_card_current_card_compare,
+    tags=_TAGS,
+)
+register_tool(
     "midmarket_card_referral_create",
     REFERRAL_CREATE_SCHEMA,
     midmarket_card_referral_create,
@@ -495,11 +578,13 @@ TOOL_NAMES: tuple[str, ...] = (
     "midmarket_card_products_search",
     "midmarket_card_recommendations_create",
     "midmarket_card_products_compare",
+    "midmarket_card_current_card_compare",
     "midmarket_card_referral_create",
 )
 
 __all__ = [
     "ACCOUNT_GET_SCHEMA",
+    "CURRENT_CARD_COMPARE_SCHEMA",
     "FEE_CREDIT_SCHEMA",
     "PRODUCTS_COMPARE_SCHEMA",
     "PRODUCTS_SEARCH_SCHEMA",
@@ -507,6 +592,7 @@ __all__ = [
     "REFERRAL_CREATE_SCHEMA",
     "TOOL_NAMES",
     "midmarket_card_account_get",
+    "midmarket_card_current_card_compare",
     "midmarket_card_fee_credit",
     "midmarket_card_products_compare",
     "midmarket_card_products_search",

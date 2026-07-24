@@ -468,7 +468,7 @@ export function LiveWorkspace() {
           <div className="transcript" role="log" aria-live="polite" aria-relevant="additions">
             {timeline.items.map((item) => (
               item.kind === "message" ? (
-                <article className="transcript-message" key={`m-${item.id}`}><strong>{item.role === "user" ? "Caller" : timeline.activeAgent}</strong><p>{item.text}{item.complete ? "" : "…"}</p></article>
+                <article className="transcript-message" data-role={item.role} key={`m-${item.id}`}><strong>{item.role === "user" ? "Caller" : timeline.activeAgent}</strong><p>{item.text}{item.complete ? "" : "…"}</p></article>
               ) : (
                 <div className="transcript-tool" key={`t-${item.id}`}>
                   <details>
@@ -525,7 +525,7 @@ export function LiveWorkspace() {
             {recommendationQuery.isError ? <div className="inline-alert" role="alert"><strong>Recommendation details are temporarily unavailable.</strong><button onClick={() => void recommendationQuery.refetch()} type="button">Retry</button></div> : <p>{stripDemoQualifier(topProduct?.summary) || "Discuss the company goals to generate a ranked product set."}</p>}
             <ul className="reason-list">{recommendation?.items[0]?.reasons.map((reason) => <li key={reason}>{stripDemoQualifier(reason)}</li>)}</ul>
             {recommendation?.items[0] ? <div className="tradeoff"><strong>Tradeoff</strong><span>{stripDemoQualifier(recommendation.items[0].tradeoff)}</span></div> : null}
-            {recommendation ? <div className="recommendation-actions"><ProductComparison products={products} /><ReferralConsent consentText={CONSENT_TEXT} receiptReady={Boolean(referralQuery.data)} onConfirm={() => referralMutation.mutate()} /></div> : null}
+            {recommendation ? <div className="recommendation-actions"><ProductComparison products={products} currentCard={account?.currentCards[0]} /><ReferralConsent consentText={CONSENT_TEXT} receiptReady={Boolean(referralQuery.data)} onConfirm={() => referralMutation.mutate()} /></div> : null}
             {referralMutation.isError ? <div className="inline-alert" role="alert"><strong>The follow-up request was not created. Consent was not reused.</strong></div> : null}
           </section>
         </aside>

@@ -35,8 +35,8 @@ export function ArchitecturePage() {
             Services. Both routes connect to the voice backend. The backend connects directly to Azure
             Voice Live, with an Azure Speech plus gpt-4o alternate mode, plus Azure Managed Redis, Azure
             Cosmos DB for MongoDB vCore for account records, and Azure AI Search for product information.
-            Azure Voice Live uses the byom-azure-openai-realtime profile to connect to an Azure AI Foundry
-            account that hosts the gpt-realtime-2.1 deployment. The account also hosts the gpt-4o cascade
+            Azure Voice Live uses its managed gpt-realtime-1.5 model on the Azure AI Foundry
+            account. The account also hosts the gpt-4o cascade
             chat model and text-embedding-3-large embeddings; the embeddings populate the product catalog
             index.
           </desc>
@@ -150,7 +150,7 @@ export function ArchitecturePage() {
           </g>
 
           <path className="connection" d="M 170 805 V 850" markerEnd="url(#arrow)" />
-          <text className="edge-label" x="186" y="835">BYOM: gpt-realtime-2.1</text>
+          <text className="edge-label" x="186" y="835">gpt-realtime-1.5 (managed)</text>
 
           <path className="connection" d="M 290 912 H 1060 V 807" markerEnd="url(#arrow)" />
           <text className="edge-label" x="600" y="903">embeds catalog</text>
@@ -159,7 +159,7 @@ export function ArchitecturePage() {
             <rect x="50" y="850" width="240" height="140" rx="10" />
             <text className="node-category" x="170" y="878" textAnchor="middle">MODEL HOST</text>
             <text className="node-title" x="170" y="906" textAnchor="middle">Azure AI Foundry</text>
-            <text className="node-copy" x="170" y="930" textAnchor="middle">gpt-realtime-2.1 realtime</text>
+            <text className="node-copy" x="170" y="930" textAnchor="middle">gpt-realtime-1.5 realtime</text>
             <text className="node-copy" x="170" y="950" textAnchor="middle">gpt-4o cascade chat</text>
             <text className="node-copy" x="170" y="970" textAnchor="middle">text-embedding-3-large embeddings</text>
           </g>

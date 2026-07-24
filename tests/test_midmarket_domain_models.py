@@ -1,14 +1,16 @@
 from __future__ import annotations
 
-from copy import deepcopy
-from datetime import datetime, timezone
 import hashlib
 import json
+from copy import deepcopy
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
-
+from apps.artagent.usecases.midmarket_credit_cards.backend.domain.datasets import (
+    DATA_ROOT,
+    load_curated_dataset,
+)
 from apps.artagent.usecases.midmarket_credit_cards.backend.domain.models import (
     AccountRankingSignals,
     CommercialCardAccountProfile,
@@ -21,10 +23,7 @@ from apps.artagent.usecases.midmarket_credit_cards.backend.domain.models import 
     ReferralRecord,
     to_ranking_signals,
 )
-from apps.artagent.usecases.midmarket_credit_cards.backend.domain.datasets import (
-    DATA_ROOT,
-    load_curated_dataset,
-)
+from pydantic import ValidationError
 
 
 def account_payload() -> dict:
@@ -63,10 +62,46 @@ def account_payload() -> dict:
                 "cardTier": "standard",
                 "paymentType": "pay_in_full",
                 "openedOn": "2023-01-15",
-                "annualFeeAmount": {"amount": "95.00", "currency": "USD"},
-                "foreignTransactionFeePercent": "3.00",
+                "summary": "Fictional legacy commercial card with flat one-point rewards.",
+                "features": ["flat rewards on all purchases", "employee cards"],
+                "spendCategories": ["procurement", "software"],
+                "controls": ["transaction limit"],
+                "integrations": ["accounting export"],
+                "rewardType": "points",
+                "rewardUnit": "points_per_usd",
+                "baseRewardRate": "1.00",
                 "rewardSummary": "Earn 1 fictional point per USD.",
+                "rewardDetails": ["Earn 1 fictional point per USD on all eligible purchases."],
+                "welcomeOfferSummary": "No introductory reward or APR offer.",
+                "welcomeBonusPoints": 0,
+                "welcomeBonusValueAmount": "0.00",
+                "welcomeBonusSpendAmount": "0.00",
+                "welcomeBonusSpendMonths": 0,
+                "annualFeeAmount": {"amount": "95.00", "currency": "USD"},
+                "additionalCardFeeAmount": "25.00",
+                "foreignTransactionFeePercent": "3.00",
+                "balanceTransferFeePercent": "0.00",
+                "cashAdvanceFeePercent": "5.00",
+                "latePaymentFeeAmount": "40.00",
+                "returnedPaymentFeeAmount": "35.00",
+                "minimumInterestChargeAmount": "0.00",
+                "purchaseAprMinPercent": None,
+                "purchaseAprMaxPercent": None,
+                "introPurchaseAprPercent": None,
+                "introPurchaseAprMonths": 0,
+                "balanceTransferAprPercent": None,
+                "introBalanceTransferAprPercent": None,
+                "introBalanceTransferMonths": 0,
+                "cashAdvanceAprPercent": None,
+                "penaltyAprPercent": None,
+                "gracePeriodDays": 25,
                 "feeTerms": ["The annual program fee is 95.00 USD."],
+                "travelBenefits": [],
+                "protectionBenefits": [],
+                "creditLimitTerms": "Fictional legacy card limits are assigned per employee.",
+                "termsSummary": "All balances are due in full each cycle; no APR applies.",
+                "tradeoffs": ["No purchase-order matching or vendor allowlists."],
+                "disclosures": ["Fictional legacy product for demonstration only."],
             }
         ],
         "recentTransactions": [
@@ -249,7 +284,7 @@ def test_unsupported_schema_major_is_rejected() -> None:
 
 def test_domain_timestamps_accept_utc_wire_values() -> None:
     account = CommercialCardAccountProfile.model_validate(account_payload())
-    assert account.as_of == datetime(2026, 7, 1, tzinfo=timezone.utc)
+    assert account.as_of == datetime(2026, 7, 1, tzinfo=UTC)
 
 
 def test_curated_dataset_manifest_and_cross_record_contracts_pass() -> None:

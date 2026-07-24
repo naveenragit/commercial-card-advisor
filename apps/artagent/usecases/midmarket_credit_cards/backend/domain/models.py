@@ -133,7 +133,12 @@ class SyntheticCustomer(ContractModel):
 
 
 class CurrentCardSnapshot(ContractModel):
-    """Account-owned snapshot of the caller's current fictional card terms."""
+    """Account-owned snapshot of the caller's current fictional card terms.
+
+    Carries the full comparable detail set so the caller's existing card can be
+    placed side-by-side against any catalog product, even when the current card
+    (for example the legacy commercial card) is not part of the marketed catalog.
+    """
 
     product_id: Identifier
     product_name: ShortText
@@ -141,15 +146,125 @@ class CurrentCardSnapshot(ContractModel):
     card_tier: Literal["standard", "premium", "platinum", "specialty"]
     payment_type: Literal["pay_in_full", "revolving", "flexible"]
     opened_on: date
+    summary: BoundedText
+    features: list[ShortText] = Field(min_length=1, max_length=20)
+    spend_categories: list[SpendCategory] = Field(default_factory=list, max_length=12)
+    controls: list[ShortText] = Field(default_factory=list, max_length=20)
+    integrations: list[ShortText] = Field(default_factory=list, max_length=20)
+    reward_type: Literal["points", "cashback", "travel", "none"]
+    reward_unit: Literal["points_per_usd", "miles_per_usd", "percent_cashback", "none"]
+    base_reward_rate: DecimalString = Field(ge=0, le=100, max_digits=6, decimal_places=2)
+    reward_summary: BoundedText
+    reward_details: list[BoundedText] = Field(min_length=1, max_length=12)
+    welcome_offer_summary: BoundedText
+    welcome_bonus_points: int = Field(ge=0, le=1_000_000)
+    welcome_bonus_value_amount: DecimalString = Field(ge=0, max_digits=10, decimal_places=2)
+    welcome_bonus_spend_amount: DecimalString = Field(ge=0, max_digits=10, decimal_places=2)
+    welcome_bonus_spend_months: int = Field(ge=0, le=24)
     annual_fee_amount: Money
+    additional_card_fee_amount: DecimalString = Field(ge=0, max_digits=10, decimal_places=2)
     foreign_transaction_fee_percent: DecimalString = Field(
         ge=0,
         le=100,
         max_digits=5,
         decimal_places=2,
     )
-    reward_summary: BoundedText
+    balance_transfer_fee_percent: DecimalString = Field(
+        ge=0,
+        le=100,
+        max_digits=5,
+        decimal_places=2,
+    )
+    cash_advance_fee_percent: DecimalString = Field(
+        ge=0,
+        le=100,
+        max_digits=5,
+        decimal_places=2,
+    )
+    late_payment_fee_amount: DecimalString = Field(ge=0, max_digits=10, decimal_places=2)
+    returned_payment_fee_amount: DecimalString = Field(ge=0, max_digits=10, decimal_places=2)
+    minimum_interest_charge_amount: DecimalString = Field(ge=0, max_digits=10, decimal_places=2)
+    purchase_apr_min_percent: DecimalString | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        max_digits=5,
+        decimal_places=2,
+    )
+    purchase_apr_max_percent: DecimalString | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        max_digits=5,
+        decimal_places=2,
+    )
+    intro_purchase_apr_percent: DecimalString | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        max_digits=5,
+        decimal_places=2,
+    )
+    intro_purchase_apr_months: int = Field(default=0, ge=0, le=36)
+    balance_transfer_apr_percent: DecimalString | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        max_digits=5,
+        decimal_places=2,
+    )
+    intro_balance_transfer_apr_percent: DecimalString | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        max_digits=5,
+        decimal_places=2,
+    )
+    intro_balance_transfer_months: int = Field(default=0, ge=0, le=36)
+    cash_advance_apr_percent: DecimalString | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        max_digits=5,
+        decimal_places=2,
+    )
+    penalty_apr_percent: DecimalString | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        max_digits=5,
+        decimal_places=2,
+    )
+    grace_period_days: int = Field(default=0, ge=0, le=90)
     fee_terms: list[BoundedText] = Field(min_length=1, max_length=12)
+    travel_benefits: list[BoundedText] = Field(default_factory=list, max_length=12)
+    protection_benefits: list[BoundedText] = Field(default_factory=list, max_length=12)
+    credit_limit_terms: BoundedText
+    terms_summary: BoundedText
+    tradeoffs: list[BoundedText] = Field(min_length=1, max_length=8)
+    disclosures: list[BoundedText] = Field(min_length=1, max_length=8)
+
+    @model_validator(mode="after")
+    def validate_current_card_terms(self) -> CurrentCardSnapshot:
+        if self.payment_type != "pay_in_full":
+            if self.purchase_apr_min_percent is None or self.purchase_apr_max_percent is None:
+                raise ValueError("Revolving current cards require a purchase APR range")
+            if self.purchase_apr_min_percent > self.purchase_apr_max_percent:
+                raise ValueError("Current card purchase APR minimum cannot exceed its maximum")
+        if (self.intro_purchase_apr_percent is None) != (self.intro_purchase_apr_months == 0):
+            raise ValueError("Introductory purchase APR and duration must be specified together")
+        if (self.intro_balance_transfer_apr_percent is None) != (
+            self.intro_balance_transfer_months == 0
+        ):
+            raise ValueError("Introductory transfer APR and duration must be specified together")
+        if self.reward_type == "none":
+            if self.reward_unit != "none" or self.base_reward_rate != 0:
+                raise ValueError(
+                    "Current cards without rewards must use a zero, unitless reward rate"
+                )
+        elif self.reward_unit == "none":
+            raise ValueError("Reward-earning current cards require a reward unit")
+        return self
 
 
 class CommercialCardTransaction(ContractModel):

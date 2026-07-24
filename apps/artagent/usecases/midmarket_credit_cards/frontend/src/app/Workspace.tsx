@@ -190,12 +190,12 @@ function FixtureWorkspace() {
             <span className="agent-label">{projection.activeAgent} active</span>
           </div>
           <div className="transcript" role="log" aria-live="polite" aria-relevant="additions">
-            <article className="transcript-message">
+            <article className="transcript-message" data-role="user">
               <strong>You</strong>
               <p>We need stronger purchasing controls and single-use virtual cards.</p>
             </article>
             {projection.messages.filter((message) => message.complete).map((message) => (
-              <article className="transcript-message" key={message.messageId}>
+              <article className="transcript-message" data-role={message.role === "user" ? "user" : "assistant"} key={message.messageId}>
                 <strong>{message.role === "user" ? "You" : "Card advisor"}</strong>
                 <p>{message.text}</p>
               </article>
@@ -292,7 +292,10 @@ function FixtureWorkspace() {
               <span>{recommendation?.items[0].tradeoff}</span>
             </div>
             <div className="recommendation-actions">
-              <ProductComparison products={(products ?? []).slice(0, 5)} />
+              <ProductComparison
+                products={(products ?? []).slice(0, 5)}
+                currentCard={account?.currentCards[0]}
+              />
               <ReferralConsent
                 consentText={workspaceFixture.consent.consentText}
                 receiptReady={Boolean(referralQuery.data)}

@@ -195,6 +195,53 @@ async def test_voicelive_session_ready_starts_call_with_greeting_once() -> None:
 
 
 @pytest.mark.asyncio
+async def test_voicelive_greeting_delivered_once_across_repeated_session_updates() -> None:
+    resolution = HandoffResolution(
+        success=True,
+        target_agent="Advisor",
+        handoff_type="discrete",
+        share_context=True,
+    )
+    orchestrator, _ = _make_voicelive_orchestrator(resolution)
+    agent = orchestrator.agents["Concierge"]
+    agent.trigger_voicelive_response = AsyncMock()
+    event = SimpleNamespace(session=SimpleNamespace(id="session-1", voice="alloy"))
+
+    # Simulate _switch_to queuing the opening greeting (bumps the intent id).
+    first_greeting = "Hello, thanks for calling. How can I help you today?"
+    orchestrator._pending_greeting = first_greeting
+    orchestrator._pending_greeting_agent = "Concierge"
+    orchestrator._pending_greeting_id += 1
+
+    # VoiceLive can emit SESSION_UPDATED several times during startup + throttled
+    # session updates; the opening greeting must still be spoken exactly once.
+    await orchestrator._handle_session_updated(event)
+    await orchestrator._handle_session_updated(event)
+    await orchestrator._handle_session_updated(event)
+
+    agent.trigger_voicelive_response.assert_awaited_once_with(
+        orchestrator.conn,
+        say=first_greeting,
+    )
+
+    # A new intent (e.g. a return greeting after a handoff back) is a fresh id and
+    # is delivered again — the guard suppresses duplicates, not distinct greetings.
+    return_greeting = "Welcome back. What would you like to review?"
+    orchestrator._pending_greeting = return_greeting
+    orchestrator._pending_greeting_agent = "Concierge"
+    orchestrator._pending_greeting_id += 1
+
+    await orchestrator._handle_session_updated(event)
+    await orchestrator._handle_session_updated(event)
+
+    assert agent.trigger_voicelive_response.await_count == 2
+    agent.trigger_voicelive_response.assert_awaited_with(
+        orchestrator.conn,
+        say=return_greeting,
+    )
+
+
+@pytest.mark.asyncio
 async def test_voicelive_discrete_handoff_success_state() -> None:
     from apps.artagent.backend.registries.toolstore import ToolExecutionContext
 

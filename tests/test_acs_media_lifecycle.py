@@ -14,6 +14,18 @@ import pytest
 from fastapi.websockets import WebSocketState
 from src.enums.stream_modes import StreamMode
 
+# Skip entire module - the file acs_media_lifecycle.py was renamed to media_handler.py
+# and the classes were refactored. These tests need complete rewrite.
+#
+# The skip is intentionally placed before the ``sys.modules`` stubbing below so
+# that collecting this (skipped) module does not install partial stub modules
+# that would poison imports for other test modules (for example a stub
+# ``acs_helpers`` without ``construct_websocket_url``).
+pytest.skip(
+    "Test module depends on removed acs_media_lifecycle.py - file renamed to media_handler.py",
+    allow_module_level=True,
+)
+
 openai_stub = ModuleType("apps.artagent.backend.src.services.openai_services")
 openai_stub.client = Mock()
 sys.modules.setdefault("apps.artagent.backend.src.services.openai_services", openai_stub)
@@ -81,12 +93,6 @@ config_stub.AZURE_OPENAI_API_KEY = "stub-key"
 config_stub.TTS_END = ["."]
 sys.modules.setdefault("config", config_stub)
 
-# Skip entire module - the file acs_media_lifecycle.py was renamed to media_handler.py
-# and the classes were refactored. These tests need complete rewrite.
-pytest.skip(
-    "Test module depends on removed acs_media_lifecycle.py - file renamed to media_handler.py",
-    allow_module_level=True,
-)
 
 module_path = next(
     (

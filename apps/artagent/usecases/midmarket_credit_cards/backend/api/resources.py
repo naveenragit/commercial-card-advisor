@@ -186,6 +186,59 @@ class ProductDetailResponse(ApiModel):
         )
 
 
+class CurrentCardDetailResponse(ApiModel):
+    product_id: str
+    product_name: str
+    card_last_four: str
+    card_tier: str
+    payment_type: str
+    opened_on: date
+    summary: str
+    features: list[str]
+    spend_categories: list[SpendCategory]
+    controls: list[str]
+    integrations: list[str]
+    reward_type: str
+    reward_unit: str
+    base_reward_rate: Decimal
+    reward_summary: str
+    reward_details: list[str]
+    welcome_offer_summary: str
+    welcome_bonus_points: int
+    welcome_bonus_value_amount: Decimal
+    welcome_bonus_spend_amount: Decimal
+    welcome_bonus_spend_months: int
+    annual_fee_amount: Money
+    additional_card_fee_amount: Decimal
+    foreign_transaction_fee_percent: Decimal
+    balance_transfer_fee_percent: Decimal
+    cash_advance_fee_percent: Decimal
+    late_payment_fee_amount: Decimal
+    returned_payment_fee_amount: Decimal
+    minimum_interest_charge_amount: Decimal
+    purchase_apr_min_percent: Decimal | None
+    purchase_apr_max_percent: Decimal | None
+    intro_purchase_apr_percent: Decimal | None
+    intro_purchase_apr_months: int
+    balance_transfer_apr_percent: Decimal | None
+    intro_balance_transfer_apr_percent: Decimal | None
+    intro_balance_transfer_months: int
+    cash_advance_apr_percent: Decimal | None
+    penalty_apr_percent: Decimal | None
+    grace_period_days: int
+    fee_terms: list[str]
+    travel_benefits: list[str]
+    protection_benefits: list[str]
+    credit_limit_terms: str
+    terms_summary: str
+    tradeoffs: list[str]
+    disclosures: list[str]
+
+    @classmethod
+    def from_snapshot(cls, card: CurrentCardSnapshot) -> CurrentCardDetailResponse:
+        return cls.model_validate(card.model_dump())
+
+
 class RecommendationResponse(ApiModel):
     recommendation_id: str
     session_id: str

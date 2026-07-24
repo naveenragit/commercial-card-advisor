@@ -15,12 +15,9 @@ voice:
   rate: "-4%"
 
 voicelive_model:
-  deployment_id: gpt-realtime-2.1
+  deployment_id: gpt-realtime-1.5
   temperature: 0.3
   max_tokens: 2048
-
-byom:
-  mode: byom-azure-openai-realtime
 
 cascade_model:
   deployment_id: gpt-4o
@@ -45,6 +42,7 @@ tools:
   - midmarket_card_products_search
   - midmarket_card_recommendations_create
   - midmarket_card_products_compare
+  - midmarket_card_current_card_compare
   - midmarket_card_referral_create
   - handoff_to_agent
 
