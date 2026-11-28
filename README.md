@@ -1,165 +1,53 @@
 # Commercial Card Advisor
 
-Commercial Card Advisor is a standalone Azure voice and browser proof of concept for synthetic
-mid-market commercial-card servicing and grounded product recommendations. A customer can call by
-phone or use the web experience while two specialized agents handle the conversation and an
-operator follows the evidence-backed account and product timeline.
+Commercial Card Advisor is a **customer support agent demo for commercial credit cards**. The agent reads account information from a database, addresses customer concerns, and updates account data when needed, such as applying a fee credit. It uses **vector search** to find relevant credit card products, then talks customers through features, fees, rewards, and trade-offs to recommend the best fit for their spending and usage needs.
 
-This repository is a proof of concept. It is not a card application, credit decision,
-underwriting system, approval, or product offer. It contains no real customer, company, account,
-or product data.
+All accounts, transactions, and products are fictional. Account updates apply to the demo session without overwriting the original demo records.
 
-## Experience
+The demo shows how an AI agent can connect **answering questions, taking action, and making personalized recommendations** in one support conversation. An unexpected fee becomes an opportunity to explain an account charge, resolve the concern with a supported update, and compare cards that could better serve the customer's future needs. Recommendations draw on both account activity and what the customer says matters, and change as the customer clarifies their priorities.
 
-- Real phone audio through Azure Communication Services and Azure Voice Live, using BYOM to reach
-  the `gpt-realtime-2.1` deployment in Azure AI Foundry.
-- Two YAML-defined agents for account service and product advice.
-- A React operator workspace with retained transcript, tool, account, and recommendation events.
-- Five synthetic account profiles, 30 synthetic transactions, six fee examples, and 20 fictional
-  products.
-- Grounded product retrieval through Azure AI Search.
-- Explicit-consent, non-binding referral creation.
-- A deterministic local simulator that requires no Azure resources.
+Start a session in the browser and select **Call phone**. Azure Communication Services calls your phone so you can take the role of a fictional commercial cardholder.
 
-## Architecture
+The phone carries the conversation; the browser shows the work. As you speak, you can see which agent is responding, which tools it calls, what it learned from the account, and what changed.
 
-The phone and web experiences converge on the same FastAPI voice backend. The backend owns the
-conversation, agent orchestration, tool execution, session state, and access to account and product
-data.
+## Follow One Call
 
-```mermaid
-flowchart TB
-  Customer[Customer]
+Take the role of Priya Shah at Lantern Peak. Her company booked a **$2,840 flight to London**, and an unfamiliar charge appeared on the card.
 
-  subgraph Channels[Customer channels]
-    Phone[Customer Phone<br/>PSTN / mobile call]
-    Web[Web Experience<br/>React session workspace]
-  end
+1. **"Why did we pay $85.20 on the London flight?"** The account representative calls the lookup tool, which fills the browser's account snapshot with Priya's card, transactions, and fees. It finds the flight and explains the charge: 3% of $2,840 is $85.20.
+2. **"Please credit that fee."** The representative calls the fee-credit tool and waits for it to succeed before confirming. In the browser, the fee changes from `posted` to `credited`. The balance falls by $85.20 and available credit rises by the same amount.
+3. **"Which card would help us avoid that fee on future trips?"** The representative hands the conversation to the product advisor. The advisor searches the catalog and compares terms. In Priya's example, **Horizon Business Travel** leads: it charges no foreign transaction fee and rewards eligible airfare and hotel spending.
+4. **"Actually, client dinners matter more to us than lounge access."** That changes the ranking. **Table & Vine Dining Rewards** moves ahead because it rewards dining and still has no foreign transaction fee. The advisor can also explain its limit: the higher dining rewards have an annual cap.
 
-  ACS[Azure Communication Services<br/>Call control + audio WebSocket]
-  Backend[Voice Backend<br/>FastAPI + agent framework<br/>Voice Live orchestration, tools, and data access]
-  VoiceLive[Azure Voice Live<br/>Managed realtime speech service]
-  Cascade[Speech Cascade alternate mode<br/>Azure Speech STT and TTS]
+The credit changes Priya's account for this demo session. The recommendation addresses *future* purchases: it doesn't switch her card or apply for credit. She can request a non-binding follow-up, but that requires separate, explicit consent.
 
-  subgraph Foundry[Azure AI Foundry account]
-    Realtime[gpt-realtime-2.1<br/>Realtime voice model]
-    Chat[gpt-4o<br/>Cascade chat model]
-    Embed[text-embedding-3-large<br/>Embeddings]
-  end
+## Deployment Guide
 
-  subgraph Connections[Direct backend connections]
-    Redis[(Azure Managed Redis<br/>Session, account reference, and conversation state)]
-    Mongo[(Azure Cosmos DB for MongoDB vCore<br/>Customers, cards, transactions, fees, and referrals)]
-    Search[(Azure AI Search<br/>Commercial-card product catalog)]
-  end
+Deploy the backend and operator console to Azure Container Apps using Azure Developer CLI (`azd`) and Terraform. These steps are for a **new environment**; see the [full deployment guide](apps/artagent/usecases/midmarket_credit_cards/DEPLOYMENT.md) for resource details, required permissions, rollback, and cleanup. Azure resources and phone calls incur charges.
 
-  Customer -->|uses| Phone
-  Customer -->|uses| Web
-  Phone -->|phone call| ACS
-  ACS -->|live audio| Backend
-  Web -->|session API + live events| Backend
-  Backend -->|primary voice path| VoiceLive
-  Backend -.->|fallback path| Cascade
-  VoiceLive -->|BYOM: gpt-realtime-2.1| Realtime
-  Cascade -->|reasoning| Chat
-  Backend --> Redis
-  Backend --> Mongo
-  Backend --> Search
-  Embed -->|indexes catalog| Search
-```
+### 1. Prepare Your Environment
 
-The Voice Live connection uses the `byom-azure-openai-realtime` profile. Voice Live owns the
-realtime speech session while the `gpt-realtime-2.1` deployment remains hosted in Azure AI
-Foundry. Speech Cascade is an alternate orchestration mode, not automatic failover.
+- Install Azure CLI, Azure Developer CLI, and Terraform. The deployment hooks also require a working Bash environment; on Windows, ensure Bash is available to `azd` through WSL.
+- Use an Azure subscription where you can create resources and role assignments.
+- Before deploying the application, ensure the configured Azure Voice Live endpoint has access to a model deployment named `gpt-realtime-2.1` with the required BYOM identity permissions. Terraform does not create this model deployment; see the full deployment guide for the endpoint and cross-resource requirements.
 
-The browser cannot invoke model tools directly. The backend owns the selected synthetic account,
-voice lease, tool context, and all mutable resources. Customer account records are stored in Azure
-Cosmos DB for MongoDB vCore; Azure Managed Redis holds only active session state and the account
-reference.
-Product information is stored in Azure AI Search. Customer account, transaction, transcript,
-consent, and referral data never enter the product search index.
+### 2. Provision Azure Resources
 
-## Repository Layout
-
-| Path | Purpose |
-| --- | --- |
-| `apps/artagent/usecases/midmarket_credit_cards/` | Commercial-card domain, agents, data, API, frontend, evaluations, and operator guides |
-| `apps/artagent/backend/` | Shared FastAPI and real-time voice runtime required by the agents |
-| `src/` and `utils/` | Speech, ACS, Redis, Azure OpenAI, pooling, and telemetry libraries |
-| `infra/terraform/` | Complete standalone Azure resource graph |
-| `devops/scripts/azd/helpers/` | azd orchestration, data seed, and ACS number helper |
-| `tests/` | Domain, security, voice-runtime, and deployment contracts |
-
-## Local Demo
-
-The local simulator exercises the browser workflow with deterministic synthetic events. It does
-not place a phone call or use Azure services.
-
-Prerequisites:
-
-- Node.js 24 and npm 10.9.3.
-- Python 3.11 and `uv` for backend tests and data validation.
+Run from the repository root, replacing the subscription placeholder with your subscription ID:
 
 ```powershell
-Set-Location apps/artagent/usecases/midmarket_credit_cards/frontend
-npm ci
-npm run demo:local
-```
-
-Open `http://localhost:4178`. Run the complete frontend gate with:
-
-```powershell
-npm run build
-```
-
-From the repository root, validate the packaged synthetic data and focused backend contracts:
-
-```powershell
-uv sync --extra dev
-uv run python -m apps.artagent.usecases.midmarket_credit_cards.backend.seed.cli `
-  --environment development --dry-run
-uv run pytest tests/test_midmarket_domain_models.py tests/test_midmarket_tools.py -q
-```
-
-## Azure Deployment
-
-The root `azure.yaml` deploys only this application: one FastAPI Container App, one frontend
-Container App, Azure Communication Services, an AI Services account, Azure AI Search, Cosmos DB
-for MongoDB vCore, Azure Managed Redis, and supporting identity and registry resources.
-
-Prerequisites:
-
-- Azure CLI, Azure Developer CLI, Terraform, and Docker.
-- `az login` and `azd auth login` completed.
-- Permission to create resources and role assignments in the subscription.
-- Quota for the declared development SKUs and model deployments.
-- A Voice Live region: `eastus2`, `southeastasia`, `swedencentral`, or `westus2`.
-
-Provision first without a phone number. Use the staged flow because the postdeploy hook fails
-closed until an acquired ACS number is configured.
-
-```powershell
+az login
 azd auth login
 azd env new commercial-cards-dev
-azd env set AZURE_SUBSCRIPTION_ID <subscription-id>
+azd env set AZURE_SUBSCRIPTION_ID "<subscription-id>"
 azd env set AZURE_LOCATION eastus2
 azd env set ACS_DATA_LOCATION "United States"
 azd provision
 ```
 
-Acquire a voice-capable number for the provisioned ACS resource through the Azure portal, or use
-the included helper. Phone-number search and purchase are interactive and billable, so Terraform
-does not perform them.
+### 3. Configure Calling and Deploy
 
-```powershell
-python -m pip install azure-communication-phonenumbers azure-identity
-$AcsEndpoint = azd env get-value ACS_ENDPOINT
-python devops/scripts/azd/helpers/acs_phone_number_manager.py `
-  --endpoint $AcsEndpoint search --country-code US --phone-number-type TOLL_FREE
-```
-
-Review the reservation before running the helper's separate `purchase` command. Then configure
-the acquired E.164 number and deploy both services:
+Acquire a voice-capable phone number for the newly created Azure Communication Services resource in the Azure portal. Review pricing before purchase, then set the acquired number in E.164 format:
 
 ```powershell
 azd env set ACS_SOURCE_PHONE_NUMBER "+1XXXXXXXXXX"
@@ -167,40 +55,52 @@ azd provision
 azd deploy
 ```
 
-The postdeploy hook waits for backend health, seeds and verifies the synthetic account and product
-data, and creates or updates the incoming-call Event Grid subscription.
+The postdeploy hook configures the phone number, checks backend health, seeds and verifies five fictional accounts and twenty card products, and registers the incoming-call Event Grid subscription.
+
+For later code-only updates, select the existing `azd` environment and deploy only the changed service with `azd deploy rtaudio-server` or `azd deploy midmarket-cards`. Do not reprovision infrastructure for code-only changes.
+
+### 4. Verify the Deployment
 
 ```powershell
 $BackendUrl = azd env get-value BACKEND_CONTAINER_APP_URL
 $FrontendUrl = azd env get-value FRONTEND_CONTAINER_APP_URL
 Invoke-WebRequest "$BackendUrl/api/v1/health"
-Write-Output $FrontendUrl
+Invoke-WebRequest "$FrontendUrl/healthz"
+$FrontendUrl
 ```
 
-See [DEPLOYMENT.md](apps/artagent/usecases/midmarket_credit_cards/DEPLOYMENT.md) for validation,
-rollback, and cleanup details. Azure resources incur charges until removed with `azd down`.
+Both health endpoints should return HTTP 200. Open the displayed frontend URL, select a fictional account, and start a session. Enter a 10-digit US phone number you control (the console supplies `+1`), select **Call phone**, and answer. Confirm two-way audio, account lookup, a fee credit, and product recommendations in the browser timeline. The [presenter's runbook](apps/artagent/usecases/midmarket_credit_cards/DEMO_RUNBOOK.md) provides prompts for all five accounts.
 
-## Data and Safety
+## How It Works
 
-- All committed account and product records are hand-authored synthetic fixtures.
-- Product recommendations are deterministic over retrieved catalog facts and stated needs.
-- The system never claims approval, pre-approval, eligibility, or guaranteed savings.
-- Referral creation requires exact, one-use consent and produces no binding application.
-- The POC identity mode is intended only for controlled demonstrations, not production exposure.
+```mermaid
+flowchart LR
+    Console[Browser console] -->|Start call| Backend[FastAPI backend]
+    Backend -->|Call control| ACS[Azure Communication Services]
+    Phone[Caller's phone] <-->|Phone call| ACS
+    ACS <-->|Call audio| Backend
+    Backend <-->|Realtime conversation| Voice[Azure Voice Live]
+    Backend <-->|Account and transaction lookup| Accounts[(Azure Cosmos DB for MongoDB vCore)]
+    Backend <-->|Product search| Catalog[(Azure AI Search)]
+    Backend <-->|Session state| State[(Azure Managed Redis)]
+    Backend -->|Transcript and tool events| Console
+```
 
-The field-level ownership rules are in
-[DATA_DICTIONARY.md](apps/artagent/usecases/midmarket_credit_cards/DATA_DICTIONARY.md), and the
-demo scripts are in
-[DEMO_RUNBOOK.md](apps/artagent/usecases/midmarket_credit_cards/DEMO_RUNBOOK.md).
+The FastAPI backend runs the tools for both agents. The account lookup uses the account selected for the session, not a name or number the caller dictates. A fee credit changes the session's view of that account without overwriting the original demo records.
 
-## Project Origin and Attribution
+For recommendations, the backend combines the caller's stated needs with spending categories from recent transactions. Azure AI Search retrieves candidates from a catalog of **20 fictional cards**. Ranking code then uses those cards' terms to compare fit, so the agent can explain both a benefit and a limitation. The search index contains product facts, not account records or transcripts.
 
-This implementation was developed by referencing and adapting selected architecture patterns,
-shared voice-agent runtime artifacts, and deployment conventions from the Real-Time Voice Agent
-Accelerator [Azure-Samples Real-Time Voice Agent Accelerator](https://github.com/Azure-Samples/art-voice-agent-accelerator) . The commercial-card domain model, synthetic datasets, specialized agents, product
-recommendation workflow, operator experience, infrastructure composition, and related tests were
-created specifically for Commercial Card Advisor.
+## Explore the Project
 
-The referenced accelerator artifacts remain subject to their MIT license and attribution. This
-repository is also distributed under the MIT license; see [LICENSE](LICENSE) for the applicable
-terms and notices.
+| Start here | What you'll find |
+| --- | --- |
+| [Commercial card use case](apps/artagent/usecases/midmarket_credit_cards/) | The two agents, their tools, the synthetic data, and the operator console. |
+| [Voice backend](apps/artagent/backend/) | Call handling, realtime audio, and the runtime that connects agents to tools. |
+| [Data dictionary](apps/artagent/usecases/midmarket_credit_cards/DATA_DICTIONARY.md) | The account, transaction, fee, and product fields behind the demo. |
+| [Fee-credit test](tests/test_midmarket_fee_credits.py) and [recommendation tests](tests/test_midmarket_live_recommendations.py) | Executable examples of how a credit affects the balance and how conversation and spending shape a recommendation. |
+
+This proof of concept uses a demo identity for controlled presentations. It does not authenticate real cardholders, submit credit applications, decide eligibility, or offer financial products.
+
+## Attribution
+
+Commercial Card Advisor adapts voice runtime and deployment components from the [Azure-Samples Real-Time Voice Agent Accelerator](https://github.com/Azure-Samples/art-voice-agent-accelerator). The commercial-card agents, data, tools, and operator experience are specific to this project. Both projects use the MIT license; see [LICENSE](LICENSE) for terms and notices.
